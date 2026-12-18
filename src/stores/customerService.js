@@ -8,8 +8,10 @@ const UNREAD_POLL_INTERVAL = 5000
 
 export const useCustomerServiceStore = defineStore('customerService', () => {
   const session = ref(null)
+  const handoffDraft = ref(null)
   const unreadCount = ref(0)
   const wsConnected = ref(false)
+  const wsConnectionFailed = ref(false)
   const currentSessionId = ref(null)
   const chatActive = ref(false)
   const socket = ref(null)
@@ -255,16 +257,24 @@ export const useCustomerServiceStore = defineStore('customerService', () => {
     let data
     try {
       ({ data } = await customerServiceApi.getWebSocketTicket())
+      if (!data?.ticket) throw new Error('Customer service websocket ticket is missing')
     } catch (error) {
-      console.error('Failed to get customer service websocket ticket:', error)
-      scheduleReconnect()
+      if (!manualClose && !socket.value && getUserId() === userId) {
+        wsConnectionFailed.value = true
+        console.error('Failed to get customer service websocket ticket:', error)
+        scheduleReconnect()
+      }
       return null
     }
-    if (manualClose || socket.value) return null
-    const ws = new WebSocket(`wss://nexmart.tech/ws/cs/websocket?ticket=${encodeURIComponent(data.ticket)}`)
+    if (manualClose || socket.value || getUserId() !== userId) return null
+    const wsUrl = new URL('/ws/cs/websocket', window.location.origin)
+    wsUrl.protocol = wsUrl.protocol === 'https:' ? 'wss:' : 'ws:'
+    wsUrl.searchParams.set('ticket', data.ticket)
+    const ws = new WebSocket(wsUrl)
     socket.value = ws
 
     ws.onopen = () => {
+      wsConnectionFailed.value = false
       wsConnected.value = true
       if (chatActive.value) {
         sendReadAck()
@@ -275,15 +285,17 @@ export const useCustomerServiceStore = defineStore('customerService', () => {
     }
 
     ws.onerror = (error) => {
+      if (socket.value !== ws) return
       console.error('Customer service websocket error:', error)
+      wsConnectionFailed.value = true
       wsConnected.value = false
     }
 
     ws.onclose = () => {
-      if (socket.value === ws) {
-        socket.value = null
-      }
+      if (socket.value !== ws) return
+      socket.value = null
       wsConnected.value = false
+      wsConnectionFailed.value = !manualClose
       stopHeartbeat()
       stopUnreadPolling()
 
@@ -336,6 +348,7 @@ export const useCustomerServiceStore = defineStore('customerService', () => {
     chatActive.value = false
     currentSessionId.value = null
     session.value = null
+    handoffDraft.value = null
 
     if (socket.value) {
       const ws = socket.value
@@ -348,12 +361,15 @@ export const useCustomerServiceStore = defineStore('customerService', () => {
     }
 
     wsConnected.value = false
+    wsConnectionFailed.value = false
   }
 
   return {
     session,
+    handoffDraft,
     unreadCount,
     wsConnected,
+    wsConnectionFailed,
     currentSessionId,
     socket,
     getUnreadCount,

@@ -8,28 +8,33 @@
 
         <!-- 主导航区 -->
         <nav class="main-nav">
-          <router-link to="/" class="nav-item" exact-active-class="active">首页</router-link>
-          <router-link to="/category" class="nav-item" active-class="active">分类</router-link>
-          <router-link to="/cart" class="nav-item" active-class="active">
+          <router-link to="/" class="nav-item desktop-tab" exact-active-class="active">首页</router-link>
+          <router-link to="/category" class="nav-item desktop-tab" active-class="active">分类</router-link>
+          <router-link to="/cart" class="nav-item" active-class="active" aria-label="购物车" title="购物车">
             <el-badge :value="userStore.cartCount" :hidden="userStore.cartCount <= 0" :max="99" class="nav-badge">
-              购物车
+              <span class="desktop-tab">购物车</span>
+              <el-icon class="mobile-icon"><ShoppingCart /></el-icon>
             </el-badge>
           </router-link>
-          <router-link to="/orders" class="nav-item" active-class="active">我的订单</router-link>
-          <router-link to="/profile" class="nav-item" active-class="active">个人中心</router-link>
-          <router-link to="/customer-service" class="nav-item" active-class="active">
+          <router-link to="/orders" class="nav-item desktop-tab" active-class="active">我的订单</router-link>
+          <router-link to="/profile" class="nav-item desktop-tab" active-class="active">个人中心</router-link>
+          <router-link to="/customer-service" class="nav-item service-link" active-class="active" aria-label="人工客服" title="人工客服">
             <el-badge :value="csStore.unreadCount" :hidden="csStore.unreadCount <= 0" :max="99" class="nav-badge">
-              客服中心
+              <span class="desktop-tab">人工客服</span>
+              <el-icon class="mobile-icon"><Headset /></el-icon>
             </el-badge>
           </router-link>
-          <router-link to="/ai-assistant" class="nav-item" active-class="active">AI 小助手</router-link>
+          <router-link to="/ai-assistant" class="nav-item" active-class="active" aria-label="AI 导购助手" title="AI 导购助手">
+            <el-icon class="assistant-icon desktop-tab"><ChatLineRound /></el-icon><span class="desktop-tab">AI 导购助手</span>
+            <AiMark class="mobile-icon" />
+          </router-link>
         </nav>
 
         <!-- 右侧操作区：登录注册 / 头像下拉 -->
         <div class="nav-actions">
           <!-- 未登录 -->
           <template v-if="!userStore.isLoggedIn">
-            <el-button text class="login-text-btn" @click="$router.push('/login')">登录 / 注册</el-button>
+            <el-button text class="login-text-btn" @click="$router.push('/login')">登录<span class="desktop-tab">&nbsp;/ 注册</span></el-button>
           </template>
 
           <!-- 已登录 -->
@@ -52,19 +57,19 @@
     </header>
 
     <!-- 警告提示横幅 -->
-    <div class="warning-banner">
-      <div class="warning-marquee">
-        <span class="warning-icon">⚠️</span>
-        <span class="warning-text">本系统为个人开发的学习与求职展示的项目，所有商品、订单、支付数据均为模拟数据，不会产生真实交易行为，也不会发货</span>
-        <span class="warning-icon">⚠️</span>
-        <span class="warning-text">本系统为个人开发的学习与求职展示的项目，所有商品、订单、支付数据均为模拟数据，不会产生真实交易行为，也不会发货</span>
-      </div>
-    </div>
+    <div class="warning-banner">本平台仅用于毕业设计演示，交易均为模拟交易。</div>
 
     <!-- 页面内容 -->
     <main class="page-content">
       <router-view />
     </main>
+
+    <nav class="mobile-tabs" aria-label="商城导航">
+      <router-link to="/" exact-active-class="selected"><el-icon><HomeFilled /></el-icon>首页</router-link>
+      <router-link to="/category" exact-active-class="selected"><el-icon><Grid /></el-icon>分类</router-link>
+      <router-link to="/orders" exact-active-class="selected"><el-icon><List /></el-icon>订单</router-link>
+      <router-link to="/profile" exact-active-class="selected"><el-icon><User /></el-icon>我的</router-link>
+    </nav>
 
     <!-- 底部 (Placeholder) -->
     <footer class="footer">
@@ -78,6 +83,7 @@ import { onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useCustomerServiceStore } from '@/stores/customerService'
+import AiMark from './AiMark.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -139,6 +145,7 @@ onUnmounted(() => {
 
 <style scoped>
 .layout {
+  --notice-height: 28px;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -176,11 +183,12 @@ onUnmounted(() => {
 /* Main Navigation */
 .main-nav {
   display: flex;
-  gap: 40px;
+  gap: clamp(18px, 3vw, 40px);
   height: 100%;
 }
 
 .nav-item {
+  white-space: nowrap;
   position: relative;
   display: flex;
   align-items: center;
@@ -191,6 +199,8 @@ onUnmounted(() => {
   font-weight: 500;
   transition: var(--transition-base);
 }
+
+.assistant-icon { margin-right: 5px; font-size: 18px; color: var(--ai-blue); }
 
 .nav-item:hover, .nav-item.active {
   color: var(--primary-color);
@@ -250,7 +260,8 @@ onUnmounted(() => {
 .page-content {
   flex: 1;
   width: 100%;
-  max-width: var(--layout-max-width, 1440px);
+  box-sizing: border-box;
+  max-width: calc(var(--layout-max-width, 1440px) + 80px);
   margin: 0 auto;
   padding: 12px 40px 30px;
   background: var(--bg-base);
@@ -263,38 +274,16 @@ onUnmounted(() => {
   z-index: 999;
   background: #fdf6ec;
   border-bottom: 1px solid #faecd8;
-  overflow: hidden;
-  height: 36px;
+  box-sizing: border-box;
+  height: var(--notice-height);
+  flex: none;
   display: flex;
   align-items: center;
-}
-
-.warning-marquee {
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-  animation: scroll-left 35s linear infinite;
-}
-
-.warning-icon {
-  margin: 0 8px;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.warning-text {
-  font-size: 14px;
-  color: #e6a23c;
-  padding-right: 32px;
-}
-
-@keyframes scroll-left {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
+  justify-content: center;
+  padding-inline: 10px;
+  font-size: 12px;
+  color: #96550b;
+  text-align: center;
 }
 
 .footer {
@@ -304,5 +293,58 @@ onUnmounted(() => {
   font-size: 14px;
   background: var(--bg-white, #fff);
   border-top: 1px solid var(--border-color-lighter);
+}
+.mobile-tabs, .nav-item .mobile-icon { display: none; }
+
+@media (min-width: 901px) and (max-width: 1199px) {
+  .navbar-inner { padding-inline: 22px; gap: 20px; }
+  .page-content { padding-inline: 24px; }
+}
+
+@media (max-width: 900px) {
+  .layout {
+    --nav-height: 50px;
+    --mobile-chat-height: calc(100dvh - var(--nav-height) - var(--notice-height) - var(--mobile-tabs) - 1px);
+    box-sizing: border-box;
+    min-height: 100dvh;
+    padding-bottom: var(--mobile-tabs);
+  }
+  .navbar { flex: none; }
+  .navbar-inner { padding-inline: 14px; gap: 10px; }
+  .logo { font-size: 20px; letter-spacing: 0; }
+  .main-nav { margin-left: auto; gap: clamp(2px, 1.6vw, 14px); }
+  .nav-item { width: 42px; justify-content: center; }
+  .service-link { order: 1; }
+  .nav-item .mobile-icon { display: inline-flex; width: 23px; height: 23px; font-size: 23px; }
+  .nav-badge { display: flex; }
+  .nav-badge :deep(.el-badge__content) { right: 4px; top: 1px; }
+  .login-text-btn { padding: 4px; font-size: 14px; }
+  .desktop-tab, .footer { display: none; }
+  .page-content { padding: 14px 12px 24px; min-width: 0; }
+  .mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1000;
+    height: var(--mobile-tabs);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-sizing: border-box;
+    background: var(--bg-white);
+    border-top: 1px solid var(--border-color-lighter);
+    box-shadow: 0 -3px 16px #173d6408;
+  }
+  .mobile-tabs a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: #586b83;
+    text-decoration: none;
+    font-size: 12px;
+  }
+  .mobile-tabs .selected { color: var(--ai-blue); font-weight: 600; }
+  .mobile-tabs .el-icon { font-size: 21px; }
 }
 </style>

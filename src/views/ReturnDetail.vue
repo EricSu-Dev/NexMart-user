@@ -19,6 +19,10 @@
             <div class="meta-list">
               <span class="meta-item">订单号：<span class="val">{{ returnOrder.orderNo }}</span></span>
               <span class="meta-item">申请时间：<span class="val">{{ formatTime(returnOrder.createdAt) }}</span></span>
+              <el-button class="ai-action"
+                @click="router.push({ name: 'AIAssistant', query: { refundId: returnOrder.id } })">
+                <el-icon><ChatLineRound /></el-icon>问 AI 助手
+              </el-button>
               <!-- 新增取消按钮 -->
               <el-button 
                 v-if="[0, 1].includes(returnOrder.status)" 
@@ -33,14 +37,14 @@
           </div>
 
           <!-- 如果有通过/拒绝的额外通知 -->
-          <div v-if="returnOrder.status === 2 || returnOrder.actualRefundAmount > 0" class="status-alert-wrap">
+          <div v-if="returnOrder.status === 2 || refundAmountLabel" class="status-alert-wrap">
             <div v-if="returnOrder.status === 2" class="alert-item reject">
               <el-icon><Warning /></el-icon>
-              <span>商家拒绝了您的退款申请。原因：{{ returnOrder.rejectReason }}</span>
+              <span>商家拒绝了您的退款申请。{{ returnOrder.rejectReason || '暂未记录拒绝原因。' }}</span>
             </div>
-            <div v-if="returnOrder.actualRefundAmount > 0" class="alert-item success">
-              <el-icon><CircleCheck /></el-icon>
-              <span>商家已处理退款。实际退款金额：<span class="bold">¥{{ returnOrder.actualRefundAmount }}</span></span>
+            <div v-if="refundAmountLabel" class="alert-item" :class="returnOrder.status === 4 ? 'success' : 'processing'">
+              <el-icon v-if="returnOrder.status === 4"><CircleCheck /></el-icon>
+              <span>{{ refundAmountLabel }} <span class="bold">¥{{ returnOrder.actualRefundAmount }}</span></span>
             </div>
           </div>
 
@@ -130,6 +134,13 @@ const router = useRouter()
 const loading = ref(false)
 const returnOrder = ref(null)
 const orderItem = ref(null)
+const refundAmountLabel = computed(() => {
+  const refund = returnOrder.value
+  if (refund?.actualRefundAmount == null || Number(refund.actualRefundAmount) <= 0) return ''
+  if (refund.status === 4) return '已退款金额'
+  if (refund.status === 1 || refund.status === 3) return '商家核定退款金额'
+  return ''
+})
 
 // 转换图片列表
 const imagesList = computed(() => {
@@ -262,6 +273,7 @@ onMounted(() => {
 .status-badge.info { color: #909399; border-color: #e9e9eb; background: #f4f4f5; }
 
 .meta-list {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 32px;
@@ -406,10 +418,20 @@ onMounted(() => {
 }
 .alert-item.reject { background: #fff1f0; border: 1px solid #ffa39e; color: #cf1322; }
 .alert-item.success { background: #f6ffed; border: 1px solid #b7eb8f; color: #389e0d; }
+.alert-item.processing { background: #fff8e7; border: 1px solid #f2d493; color: #805c18; }
 .bold { font-weight: 700; font-size: 16px; }
 
 .image-list { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
 .return-image { width: 100px; height: 100px; border-radius: 6px; border: 1px solid #eee; cursor: pointer; transition: 0.2s; }
 .return-image:hover { transform: scale(1.03); }
 .no-images { color: #909399; font-size: 14px; padding: 10px 0; }
+
+@media (max-width: 900px) {
+  .header-banner, .meta-list, .product-item-wrap, .image-list { flex-wrap: wrap; gap: 10px; }
+  .header-banner { padding: 14px; }
+  .product-main { gap: 10px; }
+  .product-img { width: 64px; height: 64px; flex: none; }
+  .product-pricing { min-width: 0; margin-left: auto; }
+  .product-content, .info-item, .meta-list { overflow-wrap: anywhere; }
+}
 </style>

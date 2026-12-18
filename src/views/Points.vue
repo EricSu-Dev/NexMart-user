@@ -611,4 +611,22 @@ onMounted(() => {
   .banner-img { display: none; }
   .primary-red-btn { padding: 0 30px; }
 }
+
+@media (max-width: 900px) {
+  .breadcrumb-container, .main-content { padding: 0; }
+  .dashboard-grid { flex-direction: column; }
+  .checkin-part { padding: 20px 12px; }
+  .mall-part { padding: 12px 18px; }
+  .mall-icon img { width: 60px; }
+  .mall-content-wrapper { gap: 8px; justify-content: space-between; }
+  .value { font-size: 38px; }
+  .primary-red-btn { height: 42px; }
+  .calendar-section { padding: 12px; }
+  .section-header { flex-wrap: wrap; gap: 8px; }
+  .section-title { font-size: 16px; gap: 5px; }
+  .month-selector { gap: 2px; }
+  .month-label { padding: 4px; font-size: 14px; }
+  .days-grid { gap: 4px; }
+  .day-number { font-size: 14px; }
+}
 </style>

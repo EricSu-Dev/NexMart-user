@@ -41,7 +41,12 @@
 
         <!-- 2. 商品清单 -->
         <div class="order-items card">
-          <h3>商品清单</h3>
+          <div class="card-header">
+            <h3>商品清单</h3>
+            <CheckoutCouponAdvice :request="previewPayload" :order-items="orderItems"
+              :disabled="previewLoading || couponLoading || submitting || !previewReady"
+              @coupon-center-return="refreshCouponsAfterClaim" />
+          </div>
           <div v-for="item in orderItems" :key="item.id" class="order-item">
             <el-image :src="item.coverUrl" fit="cover"
               style="width:64px;height:64px;border-radius:6px;flex-shrink:0" />
@@ -183,9 +188,15 @@
               </div>
             </div>
           </div>
+          <p v-if="zeroAmountMessage" class="preview-error" role="alert">{{ zeroAmountMessage }}</p>
           <div v-if="previewError" class="preview-error">
-            价格计算失败，请重试后再提交。
+            {{ previewErrorMessage || '价格计算失败，请重试后再提交。' }}
             <el-button link type="primary" @click="fetchPricePreview">重新计算</el-button>
+            <el-button link type="primary" @click="$router.push('/cart')">返回购物车</el-button>
+          </div>
+          <div v-if="submitError" class="preview-error" role="alert">
+            {{ submitError }}
+            <el-button link type="primary" @click="$router.push('/cart')">返回购物车</el-button>
           </div>
           <el-button
             type="primary" size="large" class="submit-btn"
@@ -329,6 +340,7 @@ import { Plus, Ticket, ArrowRight, InfoFilled, CircleClose } from '@element-plus
 import { cartApi } from '@/api/cart'
 import { orderApi } from '@/api/order'
 import { addressApi } from '@/api/address'
+import CheckoutCouponAdvice from '@/components/CheckoutCouponAdvice.vue'
 import { couponApi } from '@/api/coupon'
 import { useUserStore } from '@/stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -366,6 +378,8 @@ const showCouponDialog = ref(false)
 const couponLoading = ref(false)
 const previewLoading = ref(false)
 const previewError = ref(false)
+const previewErrorMessage = ref('')
+const submitError = ref('')
 const previewReady = ref(false)
 let previewRequestVersion = 0
 const couponDialogMode = ref('order') // 'order' | 'product'
@@ -436,6 +450,19 @@ const originalTotalPrice = computed(() =>
   orderItems.value.reduce((sum, i) => sum + Number(i.originalAmount), 0).toFixed(2)
 )
 
+const zeroAmountMessage = computed(() => {
+  const preview = previewData.value
+  if (!previewReady.value || previewLoading.value || preview.finalAmount == null || !Number.isFinite(Number(preview.finalAmount)) || Number(preview.finalAmount) > 0) return ''
+  const productDiscount = preview.productCouponTotalDiscount
+  const orderDiscount = preview.orderCouponDiscount ?? 0
+  if (productDiscount == null || !Number.isFinite(Number(productDiscount)) || !Number.isFinite(Number(orderDiscount))) {
+    return '订单实付金额不能为零，请调整商品、优惠券或核对促销后重新结算。'
+  }
+  return Number(productDiscount) > 0 || Number(orderDiscount) > 0
+    ? '当前优惠已抵扣全部金额，商城暂不支持零元订单，请取消部分优惠券后重新结算。'
+    : '当前商品金额为零，商城暂不支持零元订单，请调整商品或核对促销后重新结算。'
+})
+
 // 订单券是否禁用
 const orderCouponDisabled = computed(() => {
   // 如果当前参与了活动优惠 (promotionTotalDiscount > 0) 或 后端明确标记不可用
@@ -488,10 +515,8 @@ const getUsableProductCouponsCount = (item) => {
 const getProductCouponDiscount = (item) => {
   if (!previewData.value.productCouponDiscountMap) return 0
   const map = previewData.value.productCouponDiscountMap
-  // 尝试匹配购物车项 ID (item.id) 或 商品 ID (item.productId)
-  // 同时兼顾 Number 和 String 类型
-  const val = map[item.id] ?? map[String(item.id)] ?? 
-              map[item.productId] ?? map[String(item.productId)] ?? 0
+  // 后端按购物车项 ID 返回，避免商品 ID 与其他购物车项 ID 冲突。
+  const val = map[item.id] ?? 0
   return Number(val)
 }
 
@@ -640,25 +665,28 @@ const clearSelectedProductCoupon = (itemId) => {
   fetchPricePreview()
 }
 
+const previewPayload = computed(() => ({
+  cartItemIds: [...cartItemIds.value],
+  orderUserCouponId: selectedOrderCoupon.value?.userCouponId || null,
+  productCouponMap: Object.fromEntries(
+    Object.entries(selectedProductCouponsMap.value).map(([id, coupon]) => [id, coupon.userCouponId])
+  )
+}))
+
+const refreshCouponsAfterClaim = async () => {
+  await loadAvailableCoupons()
+  await fetchPricePreview()
+}
+
 // 核心价格预检接口
 const fetchPricePreview = async () => {
   const requestVersion = ++previewRequestVersion
   previewLoading.value = true
   previewError.value = false
+  previewErrorMessage.value = ''
   previewReady.value = false
   try {
-    const productCouponMap = {}
-    Object.entries(selectedProductCouponsMap.value).forEach(([id, c]) => {
-      productCouponMap[id] = c.userCouponId
-    })
-
-    const payload = {
-      cartItemIds: cartItemIds.value,
-      orderUserCouponId: selectedOrderCoupon.value?.userCouponId || null,
-      productCouponMap
-    }
-
-    const res = await orderApi.preview(payload)
+    const res = await orderApi.preview(previewPayload.value)
     if (requestVersion !== previewRequestVersion) return
     if (res.code === 200) {
       previewData.value = res.data
@@ -677,6 +705,7 @@ const fetchPricePreview = async () => {
   } catch (error) {
     if (requestVersion === previewRequestVersion) {
       previewError.value = true
+      previewErrorMessage.value = error.response?.data?.msg || error.message || '价格计算失败，请重新计算'
       console.error('价格重算失败:', error)
     }
   } finally {
@@ -835,7 +864,12 @@ const saveNewAddress = async () => {
 }
 
 const submitOrder = async () => {
+  submitError.value = ''
   if (submitting.value || previewLoading.value || previewError.value || !previewReady.value) return
+  if (Number(previewData.value.finalAmount) <= 0) {
+    ElMessage.warning(zeroAmountMessage.value || '订单实付金额不能为零，请调整商品、优惠券或核对促销后重新结算。')
+    return
+  }
   try {
     if (formRef.value) {
       await formRef.value.validate()
@@ -883,7 +917,9 @@ const submitOrder = async () => {
     router.push('/orders')
   } catch (error) {
     console.error('下单失败:', error)
-    ElMessage.error('订单创建失败，请稍后重试')
+    submitError.value = error.response?.data?.msg || error.message || '订单创建失败，请稍后重试'
+    previewReady.value = false
+    ElMessage.error(submitError.value)
   } finally {
     submitting.value = false
   }
@@ -1014,7 +1050,7 @@ onBeforeUnmount(async () => {
 .submit-section { display: flex; flex-direction: column; align-items: center; gap: 20px; }
 .summary-info { width: 100%; }
 .summary-row { display: flex; justify-content: space-between; font-size: 14px; color: #606266; padding: 4px 0; }
-.summary-row.total { font-size: 16px; font-weight: 600; color: #303133; }
+.summary-row.total { align-items: center; font-size: 16px; font-weight: 600; color: #303133; }
 .pay-price { color: #f56c6c; font-size: 22px; font-weight: 700; }
 
 .price-container {
@@ -1032,10 +1068,6 @@ onBeforeUnmount(async () => {
   color: #909399;
   text-decoration: line-through;
   font-size: 12px;
-}
-
-.summary-row.total .price-container {
-  align-items: baseline;
 }
 
 .summary-row.total .original-price {
@@ -1299,5 +1331,32 @@ onBeforeUnmount(async () => {
 .none-item.active .none-icon,
 .none-item.active .none-text {
   color: #6c5ce7;
+}
+
+@media (max-width: 900px) {
+  .checkout-layout { gap: 12px; }
+  .card { padding: 14px; overflow-wrap: anywhere; }
+  .card-header { gap: 10px; margin-bottom: 10px; }
+  .selected-address { padding: 12px; }
+  .order-item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
+  .item-name { line-height: 1.5; font-weight: 600; }
+  .item-meta { font-size: 13px; line-height: 1.6; }
+  .item-coupon-column, .item-sub { grid-column: 1 / -1; min-width: 0; }
+  .item-coupon-column { justify-content: flex-end; }
+  .item-coupon-column:empty { display: none; }
+  .item-coupon-entry { max-width: 100%; box-sizing: border-box; }
+  .item-price-detail { width: 100%; gap: 5px; }
+  .price-detail-row { justify-content: space-between; }
+  .coupon-card { padding: 14px !important; }
+  .coupon-header, .header-left { gap: 6px; flex-wrap: wrap; }
+  .header-right { margin-left: auto; min-width: 0; }
+  .header-disabled-hint { margin-left: 0; }
+  .submit-section { gap: 12px; }
+  .submit-btn { width: 100%; }
+  .addr-item, .addr-item-header { flex-wrap: wrap; gap: 8px; }
+  .coupon-item { height: auto; min-height: 96px; }
+  .coupon-item-left { width: 32%; padding: 8px; }
+  .coupon-item-right { min-width: 0; padding: 16px 10px; }
+  .coupon-title { font-size: 14px; }
 }
 </style>

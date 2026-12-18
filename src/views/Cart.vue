@@ -9,7 +9,7 @@
           <div class="cart-list">
             <div class="list-header">
               <div class="col-check">
-                <el-checkbox :model-value="checkAll" @change="toggleAll" />
+                <el-checkbox :model-value="checkAll" :disabled="selectableItems.length === 0" @change="toggleAll" />
                 <span class="label">全选</span>
               </div>
               <div class="col-info">商品信息</div>
@@ -21,7 +21,7 @@
 
             <div v-for="item in cartItems" :key="item.id" class="cart-item">
               <div class="col-check">
-                <el-checkbox v-model="item.checked" />
+                <el-checkbox v-model="item.checked" :disabled="item.specMissing === true" />
               </div>
               <div class="col-info">
                 <el-image
@@ -40,6 +40,10 @@
                     </el-tag>
                   </div>
                   <p class="item-spec" v-if="item.specName">规格：{{ item.specName }}</p>
+                  <template v-if="item.specMissing === true">
+                    <el-tag type="danger" size="small">规格已失效</el-tag>
+                    <el-button link type="primary" @click="$router.push('/product/' + item.productId)">重新选择规格</el-button>
+                  </template>
                 </div>
               </div>
               <div class="col-price">
@@ -54,6 +58,7 @@
                   v-model="item.quantity"
                   :min="1"
                   :max="item.stock"
+                  :disabled="item.specMissing === true"
                   size="small"
                   @change="(val) => updateQuantity(item, val)"
                 />
@@ -79,7 +84,7 @@
           <!-- 底部结算栏 -->
           <div class="checkout-bar">
             <div class="bar-left">
-              <el-checkbox :model-value="checkAll" @change="toggleAll">全选</el-checkbox>
+              <el-checkbox :model-value="checkAll" :disabled="selectableItems.length === 0" @change="toggleAll">全选</el-checkbox>
               <el-button type="danger" link @click="removeChecked">删除选中商品</el-button>
               <span class="selected-info">
                 已选择 <strong>{{ checkedItems.length }}</strong> 件商品
@@ -126,10 +131,11 @@ const loading = ref(false)
 const cartItems = ref([])
 const userStore = useUserStore()
 
-const checkedItems = computed(() => cartItems.value.filter(i => i.checked))
+const selectableItems = computed(() => cartItems.value.filter(item => item.specMissing !== true))
+const checkedItems = computed(() => selectableItems.value.filter(item => item.checked))
 
 const checkAll = computed(() => 
-  cartItems.value.length > 0 && cartItems.value.every(i => i.checked)
+  selectableItems.value.length > 0 && selectableItems.value.every(item => item.checked)
 )
 
 const totalPrice = computed(() =>
@@ -141,7 +147,7 @@ const originalTotalPrice = computed(() =>
 )
 
 const toggleAll = (val) => {
-  cartItems.value.forEach(i => i.checked = val)
+  cartItems.value.forEach(item => { item.checked = item.specMissing !== true && val })
 }
 
 const loadCart = async () => {
@@ -158,6 +164,7 @@ const loadCart = async () => {
 }
 
 const updateQuantity = async (item, val) => {
+  if (item.specMissing === true) return
   try {
     await cartApi.update(item.id, val)
     // 1. 更新原始小计 (始终使用原价)
@@ -212,6 +219,7 @@ const removeChecked = async () => {
 
 const goCheckout = () => {
   const ids = checkedItems.value.map(i => i.id)
+  if (!ids.length) return
   router.push({ path: '/checkout', query: { ids: ids.join(',') } })
 }
 
@@ -426,5 +434,38 @@ onMounted(() => {
   font-size: 18px;
   font-weight: 700;
   border-radius: 25px;
+}
+
+@media (max-width: 900px) {
+  .list-header { display: none; }
+  .cart-list { margin-bottom: 14px; }
+  .cart-item {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    grid-template-areas: "check info info" ". price qty" ". subtotal action";
+    gap: 8px;
+    padding: 14px 10px;
+  }
+  .cart-item > div { width: auto; min-width: 0; text-align: left; }
+  .col-check { grid-area: check; }
+  .col-info { grid-area: info; gap: 10px; }
+  .col-price { grid-area: price; font-size: 14px; }
+  .col-qty { grid-area: qty; }
+  .col-subtotal { grid-area: subtotal; }
+  .col-action { grid-area: action; justify-self: end; }
+  .item-img { flex: 0 0 72px; height: 72px; }
+  .item-detail { min-width: 0; overflow-wrap: anywhere; }
+  .item-name { font-size: 14px; }
+  .col-price::before, .col-subtotal::before { margin-right: 6px; color: #68798e; font-size: 12px; font-weight: 400; }
+  .col-price::before { content: '单价'; }
+  .col-subtotal::before { content: '小计'; }
+  .checkout-bar { bottom: var(--mobile-tabs); flex-direction: column; gap: 8px; padding: 10px 12px; }
+  .bar-left, .bar-right { width: 100%; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+  .selected-info strong { font-size: 14px; }
+  .price-summary { gap: 4px; }
+  .price-summary .label { margin-left: 0; font-size: 14px; }
+  .price-container { flex-wrap: wrap; gap: 4px; }
+  .total-price { font-size: 21px; }
+  .checkout-btn { width: auto; padding-inline: 18px; height: 40px; font-size: 15px; margin-left: auto; }
 }
 </style>

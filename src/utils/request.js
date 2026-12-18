@@ -13,7 +13,7 @@ request.interceptors.request.use(
   config => {
     // 从localStorage中获取token，避免在拦截器中使用useUserStore
     const token = localStorage.getItem('nexmart_token')
-    if (token) {
+    if (token && !config.skipAuth) {
       config.headers['Authorization'] = `Bearer ${token}`
     }
     return config
@@ -37,7 +37,7 @@ request.interceptors.response.use(
 
     // JSON业务失败
     if (res.code !== 200) {
-      ElMessage.error({ message: res.msg || '操作失败', duration: 1500 })
+      if (!response.config.silent) ElMessage.error({ message: res.msg || '操作失败', duration: 1500 })
       return Promise.reject(new Error(res.msg || 'Error'))
     }
     return res
@@ -45,13 +45,23 @@ request.interceptors.response.use(
   error => {
     const status = error.response?.status
     if (status === 401) {
-      ElMessage.warning({ message: '登录已过期，请重新登录', duration: 1500 })
-      useUserStore().logout()
-      if (router.currentRoute.value.path !== '/login') router.push('/login')
+      const config = error.config
+      const sentToken = config?.headers?.get?.('Authorization') ?? config?.headers?.Authorization
+      const currentToken = localStorage.getItem('nexmart_token')
+      if (config?.skipAuth) {
+        if (!config.silent) ElMessage.error({ message: error.response?.data?.msg || '身份验证失败，请重试', duration: 1500 })
+      } else if (currentToken && sentToken === `Bearer ${currentToken}`) {
+        if (!config.silent) ElMessage.warning({ message: '登录已过期，请重新登录', duration: 1500 })
+        useUserStore().logout()
+        const currentRoute = router.currentRoute.value
+        if (currentRoute.name !== 'Login') {
+          router.push({ name: 'Login', query: { redirect: currentRoute.fullPath } })
+        }
+      }
     } else if (status === 403) {
-      ElMessage.error({ message: '无权限访问', duration: 1500 })
+      if (!error.config?.silent) ElMessage.error({ message: '无权限访问', duration: 1500 })
     } else {
-      ElMessage.error({ message: error.response?.data?.msg || '网络错误，请稍后重试', duration: 1500 })
+      if (!error.config?.silent) ElMessage.error({ message: error.response?.data?.msg || '网络错误，请稍后重试', duration: 1500 })
     }
     return Promise.reject(error)
   }

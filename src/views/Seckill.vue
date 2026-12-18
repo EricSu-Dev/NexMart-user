@@ -1399,4 +1399,18 @@ onBeforeUnmount(() => {
 .addr-item-header .name { font-weight: 700; color: #303133; }
 .addr-item-header .phone { color: #606266; font-size: 14px; }
 .addr-item-content { font-size: 13px; color: #606266; line-height: 1.4; }
+
+@media (max-width: 900px) {
+  .tab-item { font-size: 15px; padding: 12px 0; }
+  .banner-content { padding: 16px; }
+  .banner-title { font-size: 21px; }
+  .banner-status, .price-row, .spec-section, .addr-item-header, .address-bar-header, .selected-address-compact { flex-wrap: wrap; gap: 8px; }
+  .countdown-box { min-width: 26px; padding: 4px; font-size: 15px; }
+  .activity-tabs { padding: 0 12px 12px; }
+  .card, .product-body { padding: 14px; }
+  .addr-detail, .addr-item-main, .product-card { min-width: 0; overflow-wrap: anywhere; }
+  .product-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 252px), 1fr)); gap: 14px; }
+  .buy-btn { height: 42px; }
+  .addr-item { padding: 10px; }
+}
 </style>

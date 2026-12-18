@@ -17,6 +17,11 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8087',
         changeOrigin: true
+      },
+      '/ws': {
+        target: 'ws://127.0.0.1:8087',
+        changeOrigin: true,
+        ws: true
       }
     }
   }

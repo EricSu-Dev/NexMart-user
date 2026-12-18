@@ -35,7 +35,19 @@
       </div>
 
       <div class="log-table-wrapper">
-        <el-table :data="logs" style="width: 100%" header-cell-class-name="log-header-cell">
+        <div class="mobile-logs">
+          <el-empty v-if="!loading && !logs.length" description="暂无积分明细" />
+          <article v-for="row in logs" :key="row.id">
+            <strong>{{ row.changeType === 1 ? '签到奖励' : '兑换支出' }}</strong>
+            <span :class="['delta-text', row.pointsDelta > 0 ? 'plus' : 'minus']">
+              {{ row.pointsDelta > 0 ? '+' : '' }}{{ row.pointsDelta }}
+            </span>
+            <p v-if="row.remark">{{ row.remark }}</p>
+            <span class="time-text">{{ formatDate(row.createdAt) }}</span>
+            <span class="balance-num">余额 {{ row.balance }}</span>
+          </article>
+        </div>
+        <el-table class="log-table" :data="logs" style="width: 100%" header-cell-class-name="log-header-cell">
           <el-table-column label="变动类型" width="160">
             <template #default="{ row }">
               <div class="type-cell">
@@ -266,5 +278,22 @@ onMounted(() => {
   background-color: #f8fafc !important;
   color: #475569;
   font-weight: 700;
+}
+.mobile-logs { display: none; }
+@media (max-width: 900px) {
+  .log-table { display: none; }
+  .mobile-logs { display: block; }
+  .mobile-logs article {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    padding-block: 12px;
+    border-top: 1px solid var(--border-color-lighter);
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .mobile-logs p { grid-column: 1 / -1; color: var(--text-regular); margin: 0; }
+  .delta-text, .balance-num { text-align: right; }
+  .pagination-box { margin-top: 12px; }
 }
 </style>

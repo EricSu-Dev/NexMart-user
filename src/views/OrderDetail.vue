@@ -27,6 +27,10 @@
             <el-button v-if="order.status === 1 && order.payStatus === 0" type="primary" @click="handlePay">去支付</el-button>
             <el-button v-if="order.status === 1" plain @click="handleCancel">取消订单</el-button>
             <el-button v-if="order.status === 3" type="success" plain @click="handleConfirm">确认收货</el-button>
+            <el-button class="ai-action"
+              @click="router.push({ name: 'AIAssistant', query: { orderId: order.id } })">
+              <el-icon><ChatLineRound /></el-icon>问 AI 助手
+            </el-button>
           </div>
         </el-card>
 
@@ -36,13 +40,13 @@
           <div class="address-info">
             <div class="address-row">
               <span class="label">收货人：</span>
-              <span>{{ order.receiverName || 'Eric' }}</span>
+              <span>{{ order.receiverName || '未记录' }}</span>
               <span class="label phone-label">联系电话：</span>
-              <span>{{ order.receiverPhone || '18533333333' }}</span>
+              <span>{{ order.receiverPhone || '未记录' }}</span>
             </div>
             <div class="address-row">
               <span class="label">收货地址：</span>
-              <span>{{ order.address || '江苏省无锡市滨湖区惠山路9号' }}</span>
+              <span>{{ order.address || '未记录' }}</span>
             </div>
           </div>
         </el-card>
@@ -122,7 +126,7 @@
               </div>
               
               <!-- 申请退货按钮 -->
-              <div v-else-if="order.status === 4 && canApplyReturn(item)" class="item-return-btn">
+              <div v-if="order.status === 4 && canApplyReturn(item)" class="item-return-btn">
                 <el-button 
                   type="danger" 
                   plain 
@@ -183,6 +187,7 @@
           <el-form-item label="退款金额">
             <el-input-number
               v-model="returnForm.expectedRefundAmount"
+              :max="maxRefundAmount"
               :precision="2"
               :step="0.1"
               :min="0"
@@ -190,7 +195,7 @@
               placeholder="请输入期望退款金额"
             />
             <div class="el-upload__tip" style="line-height: 1.4; margin-top: 4px;">
-              最多可退 ¥{{ returnOrderItem ? (returnOrderItem.finalAmount || 0) : 0 }}（商品实付金额）
+              最多可退 ¥{{ maxRefundAmount.toFixed(2) }}
             </div>
           </el-form-item>
           <el-form-item label="退货原因">
@@ -252,6 +257,7 @@ const order = ref(null)
 // 退货相关状态
 const returnDialogVisible = ref(false)
 const returnOrderItem = ref(null)
+const maxRefundAmount = computed(() => Number(returnOrderItem.value?.maxRefundAmount ?? 0))
 const returnForm = ref({
   reason: '',
   images: '',
@@ -401,7 +407,8 @@ const getReturnStatusType = (status) => {
 
 // 判断是否可以申请退货（7天内）
 const canApplyReturn = (item) => {
-  if (!order.value?.completeTime) return false
+  if (item.returnOrder && item.returnOrder.status !== 5) return false
+  if (!order.value?.completeTime || Number(item.maxRefundAmount ?? 0) <= 0) return false
   const completedAt = new Date(order.value.completeTime).getTime()
   return Number.isFinite(completedAt) && Date.now() <= completedAt + 7 * 24 * 60 * 60 * 1000
 }
@@ -412,7 +419,7 @@ const applyReturn = (item) => {
   returnForm.value = {
     reason: '',
     images: '',
-    expectedRefundAmount: Number(item.finalAmount || 0) // 默认填入最大可退金额
+    expectedRefundAmount: maxRefundAmount.value
   }
   returnFileList.value = []
   returnDialogVisible.value = true
@@ -430,22 +437,13 @@ const viewReturnDetail = (returnOrderId) => {
 // 提交退货申请
 const submitReturn = async () => {
   const amount = Number(returnForm.value.expectedRefundAmount || 0)
-  const itemFinalAmount = Number(returnOrderItem.value?.finalAmount || 0)
-  const orderFinalAmount = Number(order.value?.finalAmount || 0)
-  const isSingleItem = order.value?.items?.length === 1
-
-  if (amount <= 0) {
+  if (!Number.isFinite(amount) || amount <= 0) {
     ElMessage.warning('退款金额必须大于 0')
     return
   }
 
-  if (amount > itemFinalAmount) {
-    ElMessage.warning(`退款金额不能超过商品实付金额 ¥${itemFinalAmount}`)
-    return
-  }
-
-  if (isSingleItem && amount > orderFinalAmount) {
-    ElMessage.warning(`退款金额不能超过订单总金额 ¥${orderFinalAmount}`)
+  if (amount > maxRefundAmount.value) {
+    ElMessage.warning('退款金额不能超过当前可退上限 ¥' + maxRefundAmount.value.toFixed(2))
     return
   }
 
@@ -822,5 +820,18 @@ onMounted(() => {
   color: var(--text-primary);
   line-height: 1.4;
   min-width: 120px;
+}
+
+@media (max-width: 900px) {
+  .status-section, .order-meta, .status-actions, .image-list { flex-wrap: wrap; gap: 8px; }
+  .status-actions .el-button { margin: 0; padding-inline: 10px; }
+  .order-meta, .item-info, .address-row, .return-row { overflow-wrap: anywhere; }
+  .order-item { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 10px; }
+  .item-img { width: 66px; height: 66px; }
+  .item-price { grid-column: 1 / -1; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .subtotal-container { margin-left: auto; }
+  .address-row { display: grid; grid-template-columns: 80px 1fr; row-gap: 10px; }
+  .address-row .phone-label { margin-left: 0; }
+  .address-row span:not(.label) { min-width: 0; }
 }
 </style>

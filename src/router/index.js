@@ -44,6 +44,12 @@ const routes = [
         meta: { title: '搜索结果' }
       },
       {
+        path: 'ai-search',
+        name: 'AiSearch',
+        component: () => import('@/views/AiSearch.vue'),
+        meta: { title: 'AI 搜索' }
+      },
+      {
         path: 'product/:id',
         name: 'ProductDetail',
         component: () => import('@/views/ProductDetail.vue'),
@@ -137,13 +143,13 @@ const routes = [
         path: 'customer-service',
         name: 'CustomerService',
         component: () => import('@/views/CustomerService.vue'),
-        meta: { title: '客服中心' }
+        meta: { title: '人工客服' }
       },
       {
         path: 'ai-assistant',
         name: 'AIAssistant',
         component: () => import('@/views/AIAssistant.vue'),
-        meta: { title: 'AI 小助手', requireAuth: true }
+        meta: { title: 'AI 导购助手', requireAuth: true }
       },
       {
         path: 'coupon/center',

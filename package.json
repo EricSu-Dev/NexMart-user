@@ -1,6 +1,6 @@
 {
   "name": "nexmart-user",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "vite --port 8085",
@@ -13,6 +13,7 @@
     "dayjs": "^1.11.20",
     "element-china-area-data": "^6.1.0",
     "element-plus": "^2.7.0",
+    "markdown-it": "^14.1.1",
     "pinia": "^2.1.0",
     "vue": "^3.4.0",
     "vue-router": "^4.3.0"

@@ -17,7 +17,20 @@
       </template>
 
       <!-- 地址列表 -->
-      <el-table :data="addressList" style="width: 100%" v-loading="loading">
+      <div class="mobile-address-list" v-loading="loading">
+        <el-empty v-if="!loading && !addressList.length" description="暂无收货地址" />
+        <article v-for="row in addressList" :key="row.id">
+          <strong>{{ row.receiverName }} · {{ row.receiverPhone }}</strong>
+          <el-tag v-if="row.isDefault" type="danger" size="small" class="default-tag">默认</el-tag>
+          <p>{{ row.province }}{{ row.city }}{{ row.district }}{{ row.detailAddress }}</p>
+          <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+          <el-button link type="success" :disabled="row.isDefault === 1" @click="handleSetDefault(row.id)">设为默认</el-button>
+          <el-popconfirm title="确定删除该地址吗？" @confirm="handleDelete(row.id)">
+            <template #reference><el-button link type="danger">删除</el-button></template>
+          </el-popconfirm>
+        </article>
+      </div>
+      <el-table class="address-table" :data="addressList" style="width: 100%" v-loading="loading">
         <el-table-column prop="receiverName" label="收货人" width="120" />
         <el-table-column prop="receiverPhone" label="手机号码" width="150" />
         <el-table-column label="详细地址">
@@ -260,5 +273,13 @@ onMounted(() => {
 .area-inputs {
   display: flex;
   width: 100%;
+}
+.mobile-address-list { display: none; }
+@media (max-width: 900px) {
+  .address-table { display: none; }
+  .mobile-address-list { display: block; min-height: 60px; font-size: 14px; overflow-wrap: anywhere; }
+  .mobile-address-list article + article { border-top: 1px solid var(--border-color-lighter); padding-top: 14px; margin-top: 8px; }
+  .mobile-address-list p { line-height: 1.6; color: var(--text-regular); margin: 8px 0; }
+  .mobile-address-list .el-button { min-height: 34px; }
 }
 </style>

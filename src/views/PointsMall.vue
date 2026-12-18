@@ -34,6 +34,9 @@
       <div class="section-title">
         <el-icon><ShoppingBag /></el-icon>
         精选好券兑换
+        <el-button class="points-advice-entry ai-action" @click="pointsAdvice.open()">
+          <el-icon><MagicStick /></el-icon>AI 积分助手
+        </el-button>
       </div>
 
       <div v-if="mallItems.length > 0" class="coupon-grid">
@@ -93,6 +96,7 @@
               <template v-else>
                 <div class="stamp sold-out">已抢光</div>
               </template>
+              <el-button link type="primary" class="ai-inline" @click="pointsAdvice.open(item.id)">查兑换条件</el-button>
             </div>
           </div>
           
@@ -105,6 +109,8 @@
       <el-empty v-else-if="!loading.mall" description="暂无可兑换的券" />
     </div>
 
+
+    <AiPointsMallAdvice ref="pointsAdvice" />
 
     <!-- Success Dialog -->
     <el-dialog
@@ -152,6 +158,7 @@ import {
   CircleCheckFilled, Ticket, ArrowRight 
 } from '@element-plus/icons-vue'
 import { pointsApi } from '@/api/points'
+import AiPointsMallAdvice from '@/components/AiPointsMallAdvice.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
 
@@ -159,6 +166,7 @@ const loading = reactive({
   mall: false
 })
 
+const pointsAdvice = ref(null)
 const totalPoints = ref(0)
 const mallItems = ref([])
 
@@ -314,6 +322,10 @@ onMounted(() => {
   font-weight: 700;
   color: #1e293b;
   margin-bottom: 24px;
+}
+
+.points-advice-entry {
+  margin-left: auto;
 }
 
 .section-title .el-icon {

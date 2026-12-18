@@ -688,22 +688,37 @@ const handleResetPassword = async () => {
   height: 48px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
+  .login-page { box-sizing: border-box; padding: 16px; min-height: 100dvh; }
   .login-container {
     flex-direction: column;
     min-height: auto;
+    max-width: 440px;
   }
   
   .login-left {
-    padding: 40px 20px;
+    padding: 20px;
+    flex: none;
   }
+  .brand-section { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .logo-wrapper, .brand-title { margin: 0; }
+  .logo-icon { width: 40px; height: 40px; font-size: 24px; border-radius: 12px; }
+  .brand-title { font-size: 24px; }
+  .brand-subtitle { display: none; }
   
   .features {
     display: none;
   }
   
   .login-right {
-    padding: 40px 20px;
+    padding: 24px 18px;
   }
+  .login-header { margin-bottom: 22px; }
+  .login-header h2 { font-size: 22px; }
+  .form-footer { flex-wrap: wrap; }
+  .captcha-image { width: 36%; }
+  .captcha-input, .code-input-wrapper .el-input { min-width: 0; }
+  :deep(.el-input__wrapper) { padding-inline: 9px; }
+  :deep(.el-input__inner) { font-size: 16px; }
 }
 </style>

@@ -34,11 +34,13 @@
     </div>
 
     <div v-loading="loading" class="coupon-container">
-      <div v-if="coupons.length > 0" class="coupon-grid">
+      <LoadNotice v-if="couponError" subject="可领取的优惠券" :login-required="couponError === 401" @retry="loadCoupons" />
+      <div v-else-if="coupons.length > 0" class="coupon-grid">
         <div 
           v-for="coupon in coupons" 
-          :key="coupon.id" 
-          :class="['coupon-card', { 'is-disabled': !coupon.receivable || coupon.remained <= 0 }]"
+          :key="coupon.id"
+          :id="'center-coupon-' + coupon.id"
+          :class="['coupon-card', { 'is-disabled': !coupon.receivable, 'linked-coupon': String(coupon.id) === route.query.couponId }]"
         >
           <!-- 左侧：主要金额/折扣 -->
           <div class="coupon-left">
@@ -75,7 +77,7 @@
 
           <!-- 右侧：按钮或印章 -->
           <div class="coupon-action">
-            <template v-if="coupon.receivable && coupon.remained > 0">
+            <template v-if="coupon.receivable">
               <el-button 
                 type="primary" 
                 round 
@@ -85,8 +87,8 @@
               </el-button>
             </template>
             <template v-else>
-              <div :class="['stamp', coupon.receivable ? 'sold-out' : 'received']">
-                {{ coupon.receivable ? '已领完' : '已领取' }}
+              <div :class="['stamp', coupon.remained <= 0 ? 'sold-out' : 'received']">
+                {{ coupon.remained <= 0 ? '已领完' : '暂不可领' }}
               </div>
             </template>
           </div>
@@ -103,13 +105,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { nextTick, ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { couponApi } from '@/api/coupon'
+import LoadNotice from '@/components/LoadNotice.vue'
 import { ElMessage } from 'element-plus'
 import dayjs from 'dayjs'
 
+const route = useRoute()
 const loading = ref(false)
 const coupons = ref([])
+const couponError = ref(null)
 const selectedType = ref(null)
 
 const filterTypes = [
@@ -121,6 +127,7 @@ const filterTypes = [
 
 const loadCoupons = async () => {
   loading.value = true
+  couponError.value = null
   try {
     const params = selectedType.value !== null ? { discountType: selectedType.value } : {}
     const res = await couponApi.getReceivableList(params)
@@ -129,6 +136,7 @@ const loadCoupons = async () => {
     }
   } catch (error) {
     console.error('加载优惠券失败:', error)
+    couponError.value = error.response?.status || -1
   } finally {
     loading.value = false
   }
@@ -158,8 +166,12 @@ const formatDate = (dateStr) => {
   return dayjs(dateStr).format('YYYY-MM-DD HH:mm')
 }
 
-onMounted(() => {
-  loadCoupons()
+onMounted(async () => {
+  await loadCoupons()
+  const couponId = route.query.couponId
+  if (typeof couponId !== 'string') return
+  await nextTick()
+  document.getElementById('center-coupon-' + couponId)?.scrollIntoView({ block: 'center' })
 })
 </script>
 
@@ -469,6 +481,8 @@ onMounted(() => {
 }
 
 /* 禁用/已领取状态灰度 */
+.coupon-card.linked-coupon { outline: 2px solid var(--el-color-primary); outline-offset: 3px; }
+
 .coupon-card.is-disabled {
   filter: grayscale(1);
   opacity: 0.7;

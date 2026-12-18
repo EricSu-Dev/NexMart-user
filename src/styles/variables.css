@@ -1,3 +1,6 @@
+@import './ai.css';
+@import './mobile.css' screen and (max-width: 900px);
+
 :root {
   /* Colors */
   --primary-color: #409EFF;
@@ -20,7 +23,6 @@
   
   /* Layout Dimensions */
   --layout-max-width: 1440px;
-  --layout-min-width: 1280px;
   --nav-height: 64px;
   
   /* Borders & Shadows */
@@ -35,7 +37,6 @@
 
 /* Global Layout Base */
 body {
-  min-width: var(--layout-min-width);
   margin: 0;
   padding: 0;
   background-color: var(--bg-base);

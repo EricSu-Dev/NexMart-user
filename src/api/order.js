@@ -3,6 +3,8 @@ import request from '@/utils/request'
 export const orderApi = {
   create: (data) => request.post('/user/order/create', data),
   preview: (data) => request.post('/user/order/preview', data),
+  compareCoupons: (data) => request.post('/user/order/coupon-comparison', data),
+  explainCoupons: (data) => request.post('/ai/checkout-coupon-advice', data, { timeout: 25000 }),
   getMyOrders: (params) => request.get('/user/order/my', { params }),
   getDetail: (id) => request.get(`/user/order/${id}`),
   cancel: (id) => request.put(`/user/order/${id}/cancel`),

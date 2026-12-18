@@ -118,7 +118,8 @@
             </div>
           </div>
         </div>
-        <el-empty v-if="!loading && products.length === 0" description="该分类下暂无商品" />
+        <LoadNotice v-if="categoryError" subject="商品分类" :login-required="categoryError === 401" @retry="loadCategories" />
+        <el-empty v-else-if="!loading && !categoriesLoading && products.length === 0" description="该分类下暂无商品" />
       </main>
 
     </div>
@@ -171,6 +172,7 @@
 
 <script setup>
 import { ref, watch, onMounted, computed } from 'vue'
+import LoadNotice from '@/components/LoadNotice.vue'
 import { Picture, ShoppingCart, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productApi } from '@/api/product'
@@ -185,6 +187,8 @@ const router = useRouter()
 const userStore = useUserStore()
 const loading = ref(false)
 const categories = ref([])
+const categoryError = ref(null)
+const categoriesLoading = ref(true)
 const selectedCategory = ref(null)
 const products = ref([])
 const specDialogVisible = ref(false)
@@ -201,6 +205,8 @@ const sortBy = ref('')
 const sortOrder = ref('desc')
 
 const loadCategories = async () => {
+  categoriesLoading.value = true
+  categoryError.value = null
   try {
     const res = await categoryApi.getList()
     categories.value = res.data || []
@@ -211,7 +217,9 @@ const loadCategories = async () => {
       selectedCategory.value = target || categories.value[0]
     }
   } catch (error) {
-    ElMessage.error('加载分类失败')
+    categoryError.value = error.response?.status || -1
+  } finally {
+    categoriesLoading.value = false
   }
 }
 
@@ -640,5 +648,32 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .category-page { height: auto; min-height: 0; background: transparent; box-shadow: none; }
+  .category-layout { display: block; }
+  .sidebar { width: auto; height: auto; overflow-x: auto; scrollbar-width: none; border: none; }
+  .category-list { display: flex; gap: 8px; padding: 0 0 12px; }
+  .cat-item { flex: none; font-size: 14px; background: white; border: none; border-radius: 18px; padding: 9px 14px; }
+  .cat-item.active { background: var(--ai-blue); color: white; }
+  .content-area { padding: 0; overflow: visible; }
+  .content-header {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+    border: 0;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    padding: 12px;
+    background: white;
+  }
+  .current-cat-name { font-size: 16px; }
+  .product-count { margin-right: 0; text-align: right; }
+  .search-sort, .price-filter, .search-box { grid-column: 1 / -1; gap: 8px; }
+  .price-filter { justify-content: center; }
+  .price-filter :deep(.el-input-number) { flex: 1; margin: 0 !important; }
+  .search-box :deep(.el-input) { flex: 1; }
+  .content-header :deep(.el-input__wrapper) { min-height: 32px; }
 }
 </style>

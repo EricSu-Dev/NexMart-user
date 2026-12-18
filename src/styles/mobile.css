@@ -1,0 +1,158 @@
+:root {
+  --mobile-tabs: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+html body {
+  min-width: 0;
+  -webkit-text-size-adjust: 100%;
+}
+
+html {
+  scroll-padding-block: 90px var(--mobile-tabs);
+}
+
+.el-overlay .el-dialog, .el-overlay .el-message-box {
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.el-overlay .el-dialog {
+  --el-dialog-margin-top: 6vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+
+.el-overlay .el-dialog__footer, .el-overlay .dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.el-overlay .el-dialog__footer .el-button + .el-button { margin-left: 0; }
+.el-overlay .el-dialog__header { padding-right: 30px; }
+.el-overlay .el-dialog__body { min-width: 0; }
+.el-overlay .el-drawer { max-width: 100vw; }
+body .el-message { max-width: calc(100vw - 24px); }
+body .el-pagination { flex-wrap: wrap; row-gap: 8px; justify-content: center; }
+body .el-pager { flex-wrap: wrap; }
+.page-content .el-breadcrumb { line-height: 1.6; font-size: 13px; }
+.page-content .el-breadcrumb__item { max-width: 100%; overflow-wrap: anywhere; }
+.page-content .el-card { --el-card-padding: 14px; }
+.page-content :is(.el-tag, .el-button) { max-width: 100%; }
+.page-content .el-tag__content { overflow: hidden; text-overflow: ellipsis; }
+.page-content .el-empty__image { max-width: 120px; }
+.page-content .el-empty__description { text-align: center; }
+.page-content .el-empty { padding-block: 26px; }
+
+.layout .page-content > :is(.checkout-page, .detail-page, .review-write, .cart-page, .orders-page,
+  .coupon-center, .my-coupons, .seckill-page, .review-detail, .return-detail-page,
+  .order-detail-page, .history-page, .favorites-page, .user-center-page, .account-settings-page,
+  .password-settings-page, .about-page, .address-container, .points-mall, .points-logs,
+  .points-page, .search-page, .home-page) {
+  padding: 0;
+  min-height: 0;
+}
+
+.page-content > div > :is(.page-container, .container) { padding: 0; }
+.page-content > div :is(.page-header, .breadcrumb-nav, .top-nav-bar, .checkout-breadcrumb) { margin-bottom: 14px; }
+.page-content > div .page-title { margin: 4px 0 16px; font-size: 21px; }
+
+.page-content :is(.home-page, .search-page) .ai-search-entry { padding-inline: 10px; font-size: 13px; }
+.page-content :is(.home-page, .search-page) .el-input-group__append { padding: 0; }
+.page-content :is(.home-page, .search-page) .el-input-group__append .el-button {
+  margin: 0;
+  padding-inline: 12px;
+}
+.page-content :is(.home-page, .search-page, .category-page, .history-page, .favorites-page, .ai-search-page) .product-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(42vw, 180px), 1fr));
+  gap: 10px;
+}
+.page-content :is(.home-page, .search-page, .category-page) .item-img {
+  height: auto;
+  aspect-ratio: 1;
+}
+.page-content :is(.home-page, .search-page, .category-page) .item-info { padding: 10px; }
+.page-content :is(.home-page, .search-page, .category-page) .item-name { font-size: 14px; overflow-wrap: anywhere; }
+.page-content :is(.home-page, .search-page, .category-page) .item-price { font-size: 16px; }
+.page-content :is(.home-page, .search-page, .category-page) .item-card:hover { transform: none; }
+.page-content :is(.home-page, .search-page, .category-page) .promotion-badge {
+  max-width: calc(100% - 36px);
+  padding: 3px 7px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.page-content :is(.category-page, .search-page) .search-sort .el-button {
+  flex: 1;
+  height: 34px;
+  margin: 0;
+  padding: 0 6px;
+}
+.page-content :is(.category-page, .search-page) .item-footer .el-button { width: 32px; height: 32px; }
+.page-content :is(.home-page, .search-page, .category-page) .item-footer { flex-wrap: wrap; gap: 6px; }
+
+/* 个人中心与商品记录 */
+.page-content :is(.about-page, .favorites-page, .history-page) .content-card { padding: 12px; }
+.page-content :is(.favorites-page, .history-page) .filter-bar { padding: 0; margin: 14px 0; }
+.page-content :is(.favorites-page, .history-page) .el-form {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 10px 8px;
+}
+.page-content :is(.favorites-page, .history-page) .el-form-item { min-width: 0; margin: 0; }
+.page-content :is(.favorites-page, .history-page) .el-form-item:last-child { grid-column: 1 / -1; }
+.page-content :is(.favorites-page, .history-page) :is(.el-input, .el-select) { width: 100% !important; }
+.page-content :is(.favorites-page, .history-page) .el-form-item__content { gap: 6px; }
+.page-content :is(.favorites-page, .history-page) .el-button { padding-inline: 10px; margin: 0; }
+.page-content :is(.favorites-page, .history-page) .product-grid { grid-template-columns: repeat(auto-fill, minmax(min(38vw, 170px), 1fr)); }
+.page-content :is(.favorites-page, .history-page) .img-container { height: auto; aspect-ratio: 1; }
+.page-content :is(.favorites-page, .history-page) .img-placeholder { height: 100%; }
+.page-content .user-center-page .user-header { padding: 20px 14px; gap: 14px; }
+.page-content .user-center-page .menu-row { padding: 14px; }
+.page-content .user-center-page .nickname-row { flex-wrap: wrap; gap: 6px; }
+.page-content .account-settings-page .avatar-manager { gap: 12px; flex-wrap: wrap; }
+.page-content :is(.account-settings-page, .password-settings-page) .form-actions { gap: 8px; flex-wrap: wrap; }
+.page-content .about-page .value-list { grid-template-columns: 1fr; gap: 12px; }
+.page-content .about-page .contact-info { padding: 12px; }
+.page-content .review-detail :is(.review-header, .comment-header, .media-list, .comment-actions, .comment-btns) { flex-wrap: wrap; }
+.page-content :is(.about-page, .review-detail, .user-center-page) { overflow-wrap: anywhere; }
+
+/* 领券、券包、积分兑换和秒杀共用的券面 */
+.page-content :is(.coupon-center, .my-coupons, .points-mall, .seckill-page) .coupon-grid {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.page-content .coupon-grid .coupon-card {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  min-width: 0;
+  height: auto;
+  align-items: stretch;
+}
+.page-content .coupon-grid .coupon-left { grid-row: 1 / 3; width: auto; padding: 10px 4px; text-align: center; }
+.page-content .coupon-grid .value { font-size: clamp(24px, 7vw, 32px); margin: 0; }
+.page-content .coupon-grid .coupon-info { padding: 12px 10px 6px; overflow-wrap: anywhere; }
+.page-content .coupon-grid .name { font-size: 15px; margin-bottom: 5px; }
+.page-content .coupon-grid :is(.expiry, .limit, .scope) { font-size: 12px; margin-block: 2px; white-space: normal; }
+.page-content .coupon-grid .coupon-action { width: auto; padding: 4px 10px 12px; justify-content: flex-end; }
+.page-content .coupon-grid .action-wrapper { flex-direction: row; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.page-content .coupon-grid .points-cost-hint { width: 100%; order: -2; }
+.page-content .coupon-grid .el-button { margin: 0; font-size: 13px; padding-inline: 10px; }
+.page-content .coupon-grid .el-button.ai-inline { order: -1; background: transparent; box-shadow: none; padding: 0; }
+.page-content .coupon-grid .decoration { display: none; }
+.page-content :is(.coupon-center, .my-coupons, .points-mall, .points-logs) .title { font-size: 23px; margin: 0; text-align: left; }
+.page-content :is(.coupon-center, .my-coupons, .points-mall, .points-logs) .subtitle { font-size: 13px; margin: 6px 0 0; text-align: left; }
+.page-content :is(.coupon-center, .my-coupons) :is(.coupon-center-link, .my-coupons-link) { top: 6px; padding: 8px 10px; font-size: 13px; }
+.page-content .coupon-center .filter-btn { padding: 9px 12px; font-size: 13px; }
+.page-content .my-coupons .tabs-container { gap: 4px; align-items: stretch; margin-bottom: 12px; }
+.page-content .my-coupons .filter-group { gap: 8px; }
+.page-content .my-coupons .el-tabs { min-width: 0; }
+.page-content .my-coupons .el-tabs__item { padding: 0 clamp(5px, 2vw, 12px) !important; font-size: 14px; }
+.page-content :is(.points-mall, .points-logs) .header-content { padding: 16px; flex-wrap: wrap; gap: 8px; }
+.page-content .points-mall .point-value .num { font-size: 26px; }
+.page-content .points-mall .section-container { margin-top: 20px; }
+.page-content :is(.points-mall, .points-logs) .section-title { font-size: 16px; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.page-content .points-logs .log-section { padding: 12px; }
+.page-content .points-logs .mall-entry-card { padding: 10px; }

@@ -57,6 +57,7 @@
             <el-form-item>
               <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
               <el-button @click="handleReset">重置</el-button>
+              <AiPersonalProductFinder source="HISTORY" />
             </el-form-item>
           </el-form>
         </div>
@@ -127,6 +128,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Picture, Delete, Search } from '@element-plus/icons-vue'
 import { historyApi } from '@/api/history'
 import { categoryApi } from '@/api/category'
+import AiPersonalProductFinder from '@/components/AiPersonalProductFinder.vue'
 import dayjs from 'dayjs'
 
 const router = useRouter()

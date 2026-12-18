@@ -2,10 +2,15 @@
   <div class="customer-service-page">
     <div class="chat-container">
       <div class="chat-header">
-        <h2>客服中心</h2>
-        <span class="status" :class="{ connected: wsConnected }">
-          {{ wsConnected ? '已连接' : '连接中...' }}
-        </span>
+        <h2>人工客服</h2>
+        <span class="status" :class="{ connected: chatReady, 'connection-failed': connectionFailed }">{{ connectionStatus }}</span>
+      </div>
+
+      <div v-if="connectionFailed" class="connection-notice">
+        <p role="status">暂时无法连接客服会话，可点击重新连接。</p>
+        <el-button link type="primary" @click="initSession">
+          重新连接
+        </el-button>
       </div>
 
       <div class="chat-messages" ref="messagesContainer">
@@ -122,19 +127,30 @@
         </div>
       </div>
 
+      <section v-if="handoffDraft" class="handoff-draft" aria-label="待发送给客服的摘要">
+        <strong><el-icon><Tickets /></el-icon>待发送的对话摘要</strong>
+        <p>{{ handoffDraft.text }}</p>
+        <div class="handoff-draft-actions">
+          <el-button size="small" @click="csStore.handoffDraft = null">移除草稿</el-button>
+          <el-button class="ai-primary" type="primary" :disabled="!chatReady" @click="sendHandoffDraft">
+            发送摘要
+          </el-button>
+        </div>
+      </section>
+
       <div class="chat-input">
         <div class="input-wrapper">
           <el-input
             v-model="inputMessage"
             placeholder="请输入消息..."
-            :disabled="!wsConnected || !session"
+            :disabled="!chatReady"
             @keyup.enter="sendMessage"
             class="message-input"
           >
             <template #append>
               <el-button
                 type="primary"
-                :disabled="!inputMessage.trim() || !wsConnected || !session"
+                :disabled="!inputMessage.trim() || !chatReady"
                 @click="sendMessage"
               >
                 发送
@@ -150,7 +166,7 @@
             <template #reference>
               <el-button
                 class="emoji-btn"
-                :disabled="!wsConnected || !session"
+                :disabled="!chatReady"
               >
                 😊
               </el-button>
@@ -177,7 +193,7 @@
                 class="action-btn"
                 :icon="Plus"
                 circle
-                :disabled="!wsConnected || !session"
+                :disabled="!chatReady"
               />
             </template>
             <div class="action-menu">
@@ -399,13 +415,27 @@ import { useCustomerServiceStore } from '@/stores/customerService'
 const router = useRouter()
 const userStore = useUserStore()
 const csStore = useCustomerServiceStore()
+const handoffDraft = computed(() => {
+  const draft = csStore.handoffDraft
+  return userStore.isLoggedIn && draft?.accountId === String(userStore.userInfo?.id) ? draft : null
+})
 
 const messagesContainer = ref(null)
 const loading = ref(true)
 const messages = ref([])
 const inputMessage = ref('')
+const sessionLoadFailed = ref(false)
 const session = ref(null)
 const wsConnected = computed(() => csStore.wsConnected)
+const chatReady = computed(() => Boolean(userStore.isLoggedIn && session.value?.id && wsConnected.value && !loading.value && !sessionLoadFailed.value))
+const connectionFailed = computed(() => userStore.isLoggedIn && !loading.value &&
+  (sessionLoadFailed.value || csStore.wsConnectionFailed))
+const connectionStatus = computed(() => {
+  if (!userStore.isLoggedIn) return '待登录'
+  if (chatReady.value) return '会话已连接'
+  if (connectionFailed.value) return '连接失败'
+  return '正在连接'
+})
 const showActionPopover = ref(false)
 const showEmojiPicker = ref(false)
 const uploading = ref(false)
@@ -858,8 +888,9 @@ const connectWebSocket = (sessionId) => {
 }
 
 const initSession = async () => {
+  loading.value = true
+  sessionLoadFailed.value = false
   try {
-    loading.value = true
     const currentSession = await csStore.initSession()
     if (!currentSession?.id) {
       throw new Error('Customer service session not found')
@@ -874,7 +905,7 @@ const initSession = async () => {
     csStore.sendReadAck(currentSession.id)
   } catch (error) {
     console.error('Failed to initialize customer service session:', error)
-    ElMessage.error('初始化客服会话失败，请刷新页面后重试')
+    sessionLoadFailed.value = true
   } finally {
     loading.value = false
     scrollToBottom()
@@ -891,9 +922,8 @@ const sendSocketMessage = (messageData, localMessage) => {
   return true
 }
 
-const sendMessage = () => {
-  const content = inputMessage.value.trim()
-  if (!content || !wsConnected.value || !session.value) return
+const sendTextMessage = (content) => {
+  if (!content || !chatReady.value) return false
 
   const messageData = {
     action: 'MESSAGE',
@@ -919,7 +949,15 @@ const sendMessage = () => {
     createdAt: new Date().toISOString()
   }
 
-  if (sendSocketMessage(messageData, localMessage)) inputMessage.value = ''
+  return sendSocketMessage(messageData, localMessage)
+}
+
+const sendMessage = () => {
+  if (sendTextMessage(inputMessage.value.trim())) inputMessage.value = ''
+}
+
+const sendHandoffDraft = () => {
+  if (handoffDraft.value && sendTextMessage(handoffDraft.value.text)) csStore.handoffDraft = null
 }
 
 const handleImageChange = async (event) => {
@@ -1154,6 +1192,7 @@ const sendOrderMessage = (order) => {
 
 onMounted(() => {
   if (!userStore.isLoggedIn) {
+    loading.value = false
     ElMessage.warning('请先登录')
     return
   }
@@ -1285,6 +1324,7 @@ onUnmounted(() => {
 }
 
 .message-text {
+  white-space: pre-wrap;
   padding: 12px 16px;
   border-radius: 12px;
   background: var(--bg-white);
@@ -1294,6 +1334,7 @@ onUnmounted(() => {
 }
 
 .self-message .message-text {
+  white-space: pre-wrap;
   background: #409eff;
   color: #fff;
 }
@@ -1460,6 +1501,47 @@ onUnmounted(() => {
 .self-message .message-time {
   text-align: right;
 }
+
+.status.connection-failed {
+  color: var(--el-color-danger);
+  background: var(--el-color-danger-light-9);
+}
+.connection-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 24px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+}
+.connection-notice p {
+  margin: 0;
+}
+
+.handoff-draft {
+  padding: 14px 24px;
+  border-top: 1px solid var(--ai-line);
+  background: var(--ai-soft);
+  color: var(--ai-ink);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.handoff-draft strong { display: flex; gap: 6px; align-items: center; color: #176aca; }
+.handoff-draft p {
+  margin: 6px 0 10px;
+  max-height: 128px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.handoff-draft-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
 
 .chat-input {
   padding: 16px 24px;
@@ -1823,5 +1905,25 @@ onUnmounted(() => {
   display: flex;
   justify-content: center;
   margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .customer-service-page { padding: 0; }
+  .chat-container { height: var(--mobile-chat-height); border-radius: 0; }
+  .chat-header, .chat-messages, .chat-input { padding: 12px; }
+  .chat-messages, .message-content, .message-input, .card-info, .order-dialog .order-info { min-width: 0; min-height: 0; }
+  .message-content { max-width: 82%; overflow-wrap: anywhere; }
+  .message-card { width: auto; max-width: 100%; gap: 8px; padding: 8px; }
+  .card-image { width: 54px; height: 54px; }
+  .input-wrapper { gap: 4px; }
+  .input-wrapper .el-button { margin: 0; padding-inline: 7px; }
+  .chat-input :deep(.el-input-group__append .el-button) { padding: 0 12px; }
+  .handoff-draft { margin: 8px; padding: 10px; }
+  .handoff-draft p { max-height: 16dvh; }
+  .handoff-draft-actions, .order-dialog .order-header, .order-dialog .order-footer,
+  .product-dialog .filter-bar, .order-dialog .filter-bar { flex-wrap: wrap; gap: 6px; }
+  .product-dialog .product-grid { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+  .order-dialog .order-card { padding: 8px; gap: 8px; }
+  .order-dialog .order-no { overflow-wrap: anywhere; }
 }
 </style>

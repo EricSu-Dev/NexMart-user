@@ -15,10 +15,10 @@
           <div class="product-gallery">
             <el-image
               :src="product.coverUrl" fit="contain"
-              style="width:400px; height:400px; border-radius:8px; background:#f5f7fa"
+              class="cover-image"
             >
               <template #error>
-                <div style="width:100%;height:400px;display:flex;align-items:center;justify-content:center;background:#f5f7fa;color:#c0c4cc">
+                <div class="cover-empty">
                   暂无图片
                 </div>
               </template>
@@ -36,15 +36,23 @@
             
             <!-- 价格展示 -->
             <div class="product-price-wrapper">
-              <template v-if="product.promotionName && product.discountedPrice">
-                <span class="product-price discounted">¥{{ product.discountedPrice }}</span>
+              <template v-if="hasDiscount">
+                <span class="product-price discounted">¥{{ displayPrice }}</span>
                 <span class="original-price">¥{{ product.price }}</span>
               </template>
               <template v-else>
-                <span class="product-price">¥{{ product.price }}</span>
+                <span class="product-price">¥{{ displayPrice }}</span>
               </template>
             </div>
             
+            <div v-if="product.status === 1 || product.status === 2" class="product-assistant-actions">
+              <ProductPriceComparison v-if="product.status === 1" :key="product.id" :product-id="product.id" />
+              <el-button class="ai-action"
+                @click="router.push({ name: 'AIAssistant', query: { productId: product.id } })">
+                <el-icon><ChatLineRound /></el-icon>问 AI 助手
+              </el-button>
+            </div>
+
             <div class="spec-section" v-if="product.hasSpec === 1">
               <SpecSelector
                 :specs="product.productSpecList"
@@ -115,11 +123,17 @@
         <div class="review-section">
           <div class="review-header">
             <h3>商品评价</h3>
+            <ProductReviewSummary
+              v-if="reviewTotal > 0 && (product.status === 1 || product.status === 2)"
+              :key="`${product.id}:${reviewTotal}`"
+              :product-id="product.id"
+            />
             <div class="review-summary">
               <el-rate v-model="avgRating" disabled />
               <span class="review-count">{{ reviewTotal }} 条评价</span>
             </div>
           </div>
+
 
           <el-card v-loading="reviewLoading" class="review-card">
             <template v-if="reviews.length">
@@ -198,6 +212,8 @@ import { favoriteApi } from '@/api/favorite'
 import { historyApi } from '@/api/history'
 import { useUserStore } from '@/stores/user'
 import SpecSelector from '@/components/SpecSelector.vue'
+import ProductPriceComparison from '@/components/ProductPriceComparison.vue'
+import ProductReviewSummary from '@/components/ProductReviewSummary.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -272,6 +288,20 @@ const toggleFavorite = async () => {
 
 const totalStockLabel = computed(() => {
   return product.value?.hasSpec === 1 ? '总库存' : '库存'
+})
+
+const displayPrice = computed(() => {
+  return product.value?.discountedPrice ?? product.value?.price
+})
+
+const hasDiscount = computed(() => {
+  const item = product.value
+  if (!item) return false
+  const raw = item.discountedPrice
+  if (raw === null || raw === undefined || String(raw).trim() === '') return false
+  const discounted = Number(raw)
+  const original = Number(item.price)
+  return Number.isFinite(discounted) && Number.isFinite(original) && discounted < original
 })
 
 const currentStock = computed(() => {
@@ -417,6 +447,8 @@ onMounted(() => {
 .category-link { color: var(--primary-color); font-weight: 600; cursor: pointer; }
 .category-link:hover { text-decoration: underline; }
 
+.cover-image { width: 400px; height: 400px; border-radius: 8px; background: #f5f7fa; }
+.cover-empty { height: 100%; display: grid; place-items: center; color: #909399; }
 .product-main {
   display: grid; grid-template-columns: 480px 1fr;
   gap: 40px; margin-top: 20px;
@@ -453,6 +485,8 @@ onMounted(() => {
   padding: 8px 16px;
   border-radius: 4px;
 }
+
+.product-assistant-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .product-price-wrapper {
   display: flex;
@@ -516,8 +550,15 @@ onMounted(() => {
 .product-desc p { color: #606266; line-height: 1.8; }
 
 .review-section { margin-top: 20px; }
-.review-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.review-summary { display: flex; align-items: center; gap: 10px; }
+.review-header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 14px;
+}
+.review-header h3 { margin: 0; }
+.review-summary { grid-area: 1 / 3; display: flex; align-items: center; gap: 10px; }
 .review-count { color: #909399; font-size: 13px; }
 .review-card { border-radius: 10px; }
 .review-item { padding: 14px 0; border-bottom: 1px solid #f0f0f0; }
@@ -535,4 +576,25 @@ onMounted(() => {
 .video-tag { width:80px; height:80px; border-radius:6px; background:#f5f7fa; display:flex; align-items:center; justify-content:center; color:#909399; font-size:12px; }
 .review-actions { margin-top: 8px; }
 .pagination { display: flex; justify-content: center; margin-top: 16px; }
+
+@media (max-width: 900px) {
+  .product-main { grid-template-columns: minmax(0, 1fr); margin-top: 12px; gap: 16px; padding: 14px; }
+  .product-gallery { text-align: center; }
+  .cover-image { width: min(100%, 360px); height: auto; aspect-ratio: 1; vertical-align: top; }
+  .product-info { min-width: 0; overflow-wrap: anywhere; }
+  .product-name { font-size: 18px; }
+  .name-row, .product-price-wrapper { margin-bottom: 10px; }
+  .product-price, .product-price.discounted { font-size: 26px; }
+  .product-assistant-actions .el-button, .action-row .el-button { margin-left: 0; }
+  .product-info :deep(.el-divider) { margin: 14px 0; }
+  .stock-info, .sales-info, .quantity-row { font-size: 14px; margin: 12px 0; }
+  .action-row { gap: 8px; margin-top: 18px; }
+  .cart-btn, .buy-now-btn { flex: 1; height: 42px; font-size: 14px; width: auto; padding-inline: 4px; }
+  .product-desc { padding: 16px; overflow-wrap: anywhere; }
+  .review-header { grid-template-columns: auto 1fr; gap: 6px 12px; }
+  .review-header h3 { font-size: 17px; }
+  .review-summary { grid-area: 2 / 1 / 3 / -1; }
+  .review-actions, .media-list { flex-wrap: wrap; }
+  .review-content { overflow-wrap: anywhere; }
+}
 </style>

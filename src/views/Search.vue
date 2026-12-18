@@ -20,6 +20,7 @@
               <el-button :icon="Search" @click="handleSearch">搜索</el-button>
             </template>
           </el-input>
+          <AiSearchEntry :input="searchInput" />
         </div>
         <div class="search-stats">共 <span class="highlight">{{ totalCount }}</span> 件商品</div>
       </div>
@@ -158,12 +159,12 @@
 
             <!-- AI 智能推荐区域 -->
             <div v-else class="ai-suggestion-area">
-              <div v-if="aiLoading" class="ai-loading-tip">
+              <div v-if="aiLoading" class="ai-loading-tip" role="status">
                 <el-icon class="is-loading"><LoadingIcon /></el-icon>
-                <span>未搜索到该商品,AI 为您智能推荐中...</span>
+                <span>没有完全匹配的商品，AI 正在查找相似商品…</span>
               </div>
               <div v-else-if="aiProducts.length > 0">
-                <div class="ai-suggest-tip">{{ aiSuggestMessage }}</div>
+                <div class="ai-suggest-tip"><el-icon><MagicStick /></el-icon>{{ aiSuggestMessage || '为你找到以下相似商品' }}</div>
                 <div class="product-grid">
                   <div
                     class="item-card"
@@ -198,6 +199,7 @@
                   </div>
                 </div>
               </div>
+              <p v-else-if="aiFailed" class="ai-alert" role="alert">没有匹配的商品，AI 推荐暂不可用。请换个关键词再试。</p>
               <el-empty v-else-if="!loading" :description="keyword ? `未找到与「${keyword}」相关的商品` : '暂无商品'" />
             </div>
 
@@ -273,6 +275,7 @@ import { categoryApi } from '@/api/category'
 import { cartApi } from '@/api/cart'
 import { useUserStore } from '@/stores/user'
 import SpecSelector from '@/components/SpecSelector.vue'
+import AiSearchEntry from '@/components/AiSearchEntry.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -280,6 +283,7 @@ const userStore = useUserStore()
 
 const loading = ref(false)
 const aiLoading = ref(false)
+const aiFailed = ref(false)
 const aiSuggestMessage = ref('')
 const aiProducts = ref([])
 const categories = ref([])
@@ -330,6 +334,7 @@ const loadCategories = async () => {
 const loadProducts = async () => {
   loading.value = true
   aiSuggestMessage.value = ''
+  aiFailed.value = false
   aiProducts.value = []
   try {
     const params = {
@@ -363,6 +368,7 @@ const loadAISuggestions = async () => {
     aiSuggestMessage.value = res.data?.message || ''
     aiProducts.value = res.data?.products || []
   } catch (error) {
+    aiFailed.value = true
     console.error('Failed to load AI suggestions:', error)
   } finally {
     aiLoading.value = false
@@ -589,10 +595,14 @@ onMounted(() => {
 }
 
 .header-search-box {
+  display: flex;
+  gap: 9px;
   max-width: 500px;
-  min-width: 300px;
+  min-width: 0;
   width: 100%;
 }
+
+.premium-search-input { flex: 1; min-width: 0; }
 
 :deep(.premium-search-input .el-input__wrapper) {
   border-radius: var(--border-radius-base) 0 0 var(--border-radius-base);
@@ -905,14 +915,20 @@ onMounted(() => {
 }
 
 .ai-loading-tip .el-icon {
-  font-size: 32px;
+  color: var(--ai-blue);
+  font-size: 22px;
 }
 
 .ai-suggest-tip {
-  text-align: center;
-  color: var(--text-secondary);
-  font-size: 15px;
-  margin-bottom: 30px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--ai-soft);
+  color: #176aca;
+  font-size: 14px;
+  border-radius: 10px;
+  margin-bottom: 18px;
 }
 
 /* 规格选择对话框样式 */
@@ -1002,5 +1018,23 @@ onMounted(() => {
   .search-meta {
     font-size: 12px;
   }
+}
+
+@media (max-width: 900px) {
+  .search-breadcrumb { padding: 0; margin-bottom: 12px; }
+  .search-header-v2 { padding: 0; margin-bottom: 10px; }
+  .search-header-container { flex-direction: column; gap: 8px; }
+  .header-search-box { max-width: none; min-width: 0; }
+  .search-stats { order: 1; font-size: 13px; }
+  .search-sort-container { flex-direction: row; max-width: none; padding: 10px; gap: 8px; margin-bottom: 14px; background: white; }
+  .search-sort-container > div { gap: 6px; }
+  .category-selector { margin: 0; }
+  .category-selector :deep(.el-select) { width: 94px !important; margin-right: 0 !important; }
+  .search-sort { flex-basis: 200px; }
+  .price-filter { width: 100%; flex-direction: row; }
+  .price-inputs { flex: 1; min-width: 135px; gap: 4px; }
+  .price-input { width: auto; flex: 1; min-width: 0; }
+  .filter-actions { gap: 4px; }
+  .filter-actions .el-button { margin: 0; padding-inline: 6px; height: 32px; }
 }
 </style>

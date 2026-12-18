@@ -16,6 +16,7 @@
             <el-button :icon="Search" @click="goSearch">搜索</el-button>
           </template>
         </el-input>
+        <AiSearchEntry :input="keyword" />
       </div>
 
       <div v-if="hotKeywords.length" class="hot-keywords">
@@ -63,8 +64,10 @@
     </div>
 
     <!-- 3. 轮播图 -->
-    <div class="carousel-section">
-      <el-carousel height="300px" trigger="click" arrow="always">
+    <div v-if="banners.length || bannerLoading || bannerError" class="carousel-section">
+      <LoadNotice v-if="bannerError" subject="商城活动" :login-required="bannerError === 401" @retry="loadBanners" />
+      <el-skeleton v-else-if="bannerLoading" :rows="3" animated />
+      <el-carousel v-else height="300px" trigger="click" arrow="always">
         <el-carousel-item v-for="banner in banners" :key="banner.id">
           <div class="carousel-link" @click="handleBannerClick(banner)">
             <div v-if="!banner.imageUrl" class="carousel-placeholder bg-color-1">
@@ -73,14 +76,13 @@
             <img v-else :src="banner.imageUrl" :alt="banner.title" class="carousel-image" />
           </div>
         </el-carousel-item>
-        <!-- 降级处理：当没有轮播图时显示占位符 -->
-        <el-carousel-item v-if="banners.length === 0">
-          <div class="carousel-placeholder bg-color-1">
-            <h2>品牌大促</h2>
-            <p>轮播图加载中...</p>
-          </div>
-        </el-carousel-item>
       </el-carousel>
+    </div>
+
+    <p v-if="homeLoading" class="home-status" role="status">正在加载首页商品…</p>
+    <div v-else-if="homeError" class="home-status" role="alert">
+      首页商品暂时加载失败，请重试。
+      <el-button link type="primary" @click="loadHomeSections">重新加载</el-button>
     </div>
 
     <!-- 4. 各类模块：热销商品 -->
@@ -101,8 +103,8 @@
             <p class="item-desc" v-if="item.description">{{ item.description }}</p>
             <div class="item-meta">
               <div class="price-wrapper">
-                <p class="item-price">¥{{ item.discountedPrice || item.price }}</p>
-                <p v-if="item.promotionName && item.discountedPrice" class="original-price-small">¥{{ item.price }}</p>
+                <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
+                <p v-if="item.discountedPrice != null && Number(item.discountedPrice) < Number(item.price)" class="original-price-small">¥{{ item.price }}</p>
               </div>
               <p class="item-sales" v-if="item.sales">已售 {{ item.sales }}</p>
             </div>
@@ -129,8 +131,8 @@
             <p class="item-desc" v-if="item.description">{{ item.description }}</p>
             <div class="item-meta">
               <div class="price-wrapper">
-                <p class="item-price">¥{{ item.discountedPrice || item.price }}</p>
-                <p v-if="item.promotionName && item.discountedPrice" class="original-price-small">¥{{ item.price }}</p>
+                <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
+                <p v-if="item.discountedPrice != null && Number(item.discountedPrice) < Number(item.price)" class="original-price-small">¥{{ item.price }}</p>
               </div>
               <p class="item-sales" v-if="item.sales">已售 {{ item.sales }}</p>
             </div>
@@ -142,6 +144,7 @@
     <!-- 6. 各类模块：为你推荐 -->
     <section v-if="recommendations.length > 0" class="product-block">
       <h2 class="section-title">为你推荐</h2>
+      <p v-if="userStore.isLoggedIn && personalizedRecommendations" class="recommendation-note">结合你的购物偏好与热门商品</p>
       <div class="product-grid">
         <div class="item-card" v-for="item in recommendations" :key="item.id" @click="goToProductDetail(item)">
           <div class="item-img">
@@ -157,11 +160,14 @@
             <p class="item-desc" v-if="item.description">{{ item.description }}</p>
             <div class="item-meta">
               <div class="price-wrapper">
-                <p class="item-price">¥{{ item.discountedPrice || item.price }}</p>
-                <p v-if="item.promotionName && item.discountedPrice" class="original-price-small">¥{{ item.price }}</p>
+                <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
+                <p v-if="item.discountedPrice != null && Number(item.discountedPrice) < Number(item.price)" class="original-price-small">¥{{ item.price }}</p>
               </div>
               <p class="item-sales" v-if="item.sales">已售 {{ item.sales }}</p>
             </div>
+            <p v-if="item.stock != null" class="item-stock">{{ item.stock > 0 ? '有货' : '暂时缺货' }}</p>
+            <HomeRecommendationReason v-if="userStore.isLoggedIn" :key="homeIdentityVersion + ':' + item.id"
+              :product-id="item.id" @feedback="hideRecommendation" @refresh="loadHomeSections" />
           </div>
         </div>
       </div>
@@ -171,14 +177,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { Search, Ticket, Timer, Calendar, Picture } from '@element-plus/icons-vue'
 import { productApi } from '@/api/product'
 import { bannerApi } from '@/api/banner'
+import LoadNotice from '@/components/LoadNotice.vue'
 import { homeApi } from '@/api/home'
 import { searchApi } from '@/api/search'
+import { useUserStore } from '@/stores/user'
+import AiSearchEntry from '@/components/AiSearchEntry.vue'
+import HomeRecommendationReason from '@/components/HomeRecommendationReason.vue'
 
 /* =========================================
    NOTE: ALL REAL API IMPORTS ARE COMMENTED OUT 
@@ -191,8 +200,11 @@ import { searchApi } from '@/api/search'
 
 const keyword = ref('')
 const router = useRouter()
+const userStore = useUserStore()
 const hotKeywords = ref([])
 const banners = ref([])
+const bannerLoading = ref(true)
+const bannerError = ref(null)
 
 const checkinDialogVisible = ref(false)
 const openCheckin = () => {
@@ -211,7 +223,8 @@ const loadHotKeywords = async () => {
   try {
     const res = await searchApi.getHotKeywords()
     const keywords = res.data || []
-    hotKeywords.value = keywords.length ? keywords : fallbackHotKeywords
+    // 后端已过滤无结果热词；成功返回空列表时隐藏热词区，避免回退到可能无结果的固定词。
+    hotKeywords.value = Array.isArray(keywords) ? keywords : []
   } catch (error) {
     hotKeywords.value = fallbackHotKeywords
   }
@@ -219,11 +232,7 @@ const loadHotKeywords = async () => {
 
 const goSearch = () => {
   const value = (keyword.value || '').trim()
-  if (!value) {
-    ElMessage.warning('\u8bf7\u8f93\u5165\u641c\u7d22\u5173\u952e\u8bcd')
-    return
-  }
-  router.push({ path: '/search', query: { keyword: value } })
+  router.push({ name: 'Search', query: value ? { keyword: value } : {} })
 }
 
 const searchWithKeyword = (word) => {
@@ -232,12 +241,17 @@ const searchWithKeyword = (word) => {
 }
 
 const loadBanners = async () => {
+  bannerLoading.value = true
+  bannerError.value = null
   try {
     const res = await bannerApi.getList()
     banners.value = res.data || []
   } catch (error) {
     console.error('Failed to load banners:', error)
     banners.value = []
+    bannerError.value = error.response?.status || -1
+  } finally {
+    bannerLoading.value = false
   }
 }
 
@@ -253,16 +267,33 @@ const handleBannerClick = (banner) => {
 const hotSales = ref([])
 const newArrivals = ref([])
 const recommendations = ref([])
+const personalizedRecommendations = ref(false)
+const homeLoading = ref(false)
+const homeError = ref(false)
+const homeIdentityVersion = ref(0)
+const hiddenRecommendationIds = new Set()
+let homeSectionRequestVersion = 0
+let mounted = true
 
 const loadHomeSections = async () => {
+  const identity = homeIdentityVersion.value
+  const token = userStore.token
+  const version = ++homeSectionRequestVersion
+  homeLoading.value = true
+  homeError.value = false
+  const isCurrent = () => mounted && identity === homeIdentityVersion.value && version === homeSectionRequestVersion
   try {
-    const res = await homeApi.getHomeSections()
+    const res = await (token ? homeApi.getHomeSections() : homeApi.getPublicHomeSections())
+    if (!isCurrent()) return
     const data = res.data || {}
     hotSales.value = data.hotSales || []
     newArrivals.value = data.newArrivals || []
-    recommendations.value = data.recommendations || []
-  } catch (error) {
-    console.error('Failed to load home sections:', error)
+    recommendations.value = (data.recommendations || []).filter(item => !hiddenRecommendationIds.has(item.id))
+    personalizedRecommendations.value = !!token && data.personalizedRecommendations === true
+  } catch {
+    if (isCurrent()) homeError.value = true
+  } finally {
+    if (isCurrent()) homeLoading.value = false
   }
 }
 
@@ -275,7 +306,27 @@ const goToProductDetail = (product) => {
 onMounted(() => {
   loadHotKeywords()
   loadBanners()
+})
+
+const hideRecommendation = (productId) => {
+  hiddenRecommendationIds.add(productId)
+  recommendations.value = recommendations.value.filter(item => item.id !== productId)
   loadHomeSections()
+}
+
+watch(() => [userStore.token, userStore.userInfo?.id], () => {
+  homeIdentityVersion.value++
+  hotSales.value = []
+  newArrivals.value = []
+  recommendations.value = []
+  personalizedRecommendations.value = false
+  hiddenRecommendationIds.clear()
+  loadHomeSections()
+}, { immediate: true, flush: 'sync' })
+
+onUnmounted(() => {
+  mounted = false
+  homeSectionRequestVersion++
 })
 
 /* =========================================
@@ -305,9 +356,13 @@ onMounted(() => {
 }
 
 .search-wrapper {
+  display: flex;
+  gap: 9px;
   width: 100%;
   max-width: 600px;
 }
+
+.home-search { flex: 1; min-width: 0; }
 
 :deep(.home-search .el-input__wrapper) {
   border-radius: 24px 0 0 24px;
@@ -494,6 +549,16 @@ onMounted(() => {
   margin-left: auto;
   margin-right: auto;
 }
+.recommendation-note, .home-status {
+  max-width: 1200px;
+  margin: 0 auto 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.recommendation-note { margin-top: -12px; }
+.item-stock { margin: 6px 0 0; color: var(--text-secondary); font-size: 13px; }
+
 .section-title::after {
   content: '';
   position: absolute;
@@ -652,4 +717,24 @@ onMounted(() => {
   cursor: pointer;
 }
 
+
+@media (max-width: 900px) {
+  .search-section { margin-bottom: 16px; }
+  .hot-keywords { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; }
+  .hot-keywords > * { flex-shrink: 0; }
+  .quick-navs { padding: 0; gap: 8px; margin-bottom: 16px; }
+  .nav-card { flex-direction: column; gap: 6px; padding: 12px 2px; border-radius: 12px; }
+  .nav-card:hover { transform: none; }
+  .icon-box { width: 40px; height: 40px; border-radius: 12px; }
+  .icon-box .el-icon { font-size: 24px !important; }
+  .nav-title { font-size: 14px; }
+  .nav-subtitle { display: none; }
+  .carousel-section { padding: 0; margin-bottom: 20px; }
+  .carousel-section :deep(.el-carousel__container) { height: clamp(135px, 42vw, 260px) !important; }
+  .carousel-placeholder h2 { font-size: 20px; }
+  .carousel-placeholder p { margin: 0; font-size: 13px; }
+  .section-title { font-size: 18px; margin: 0 0 12px; padding-bottom: 8px; }
+  .product-block { margin-bottom: 22px; }
+  .item-meta { flex-wrap: wrap; gap: 4px; }
+}
 </style>

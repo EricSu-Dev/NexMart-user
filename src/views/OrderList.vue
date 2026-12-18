@@ -76,14 +76,14 @@
                 <!-- 多商品评价入口 -->
                 <div v-if="order.status === 4 && order.items?.length > 1" class="multi-item-review">
                   <el-button 
-                    v-if="!item.returnOrder && canApplyReturn(order)"
+                    v-if="canApplyReturn(order, item)"
                     type="danger" 
                     plain 
                     @click.stop="applyRefund(order, item)"
                   >
                     申请退款
                   </el-button>
-                  <template v-else>
+                  <template v-if="item.returnOrder">
                     <el-button 
                       v-if="[0, 1].includes(item.returnOrder.status)" 
                       type="warning" 
@@ -177,14 +177,14 @@
                 <!-- 已完成状态：单商品评价入口 -->
                 <template v-if="order.status === 4 && order.items?.length === 1">
                   <el-button 
-                    v-if="!order.items[0].returnOrder && canApplyReturn(order)"
+                    v-if="canApplyReturn(order, order.items[0])"
                     type="danger" 
                     plain 
                     @click="applyRefund(order, order.items[0])"
                   >
                     申请退款
                   </el-button>
-                  <template v-else>
+                  <template v-if="order.items[0].returnOrder">
                     <el-button 
                       v-if="[0, 1].includes(order.items[0].returnOrder.status)" 
                       type="warning" 
@@ -252,6 +252,7 @@
           <el-form-item label="退款金额">
             <el-input-number
               v-model="refundForm.expectedRefundAmount"
+              :max="maxRefundAmount"
               :precision="2"
               :step="0.1"
               :min="0"
@@ -259,7 +260,7 @@
               placeholder="请输入期望退款金额"
             />
             <div class="el-upload__tip" style="line-height: 1.4; margin-top: 4px;">
-              最多可退 ¥{{ maxRefundAmount }}（商品实付金额）
+              最多可退 ¥{{ maxRefundAmount.toFixed(2) }}
             </div>
           </el-form-item>
           <el-form-item label="退款原因">
@@ -396,8 +397,6 @@ const refundLoading = ref(false)
 const refundOrderId = ref(null)
 const refundOrderItemId = ref(null)
 const maxRefundAmount = ref(0) // 单个商品的退款上限
-const orderTotalAmount = ref(0) // 整个订单的限额（用于单商品校验）
-const isSingleItemOrder = ref(false) // 是否为单商品订单
 
 const refundForm = ref({
   reason: '',
@@ -557,8 +556,9 @@ const handleViewOrderReviews = (order) => {
 }
 
 // 与后端一致：完成后七天内可申请退货。
-const canApplyReturn = (order) => {
-  if (!order?.completeTime) return false
+const canApplyReturn = (order, item) => {
+  if (item.returnOrder && item.returnOrder.status !== 5) return false
+  if (!order?.completeTime || Number(item.maxRefundAmount ?? 0) <= 0) return false
   const completedAt = new Date(order.completeTime).getTime()
   return Number.isFinite(completedAt) && Date.now() <= completedAt + 7 * 24 * 60 * 60 * 1000
 }
@@ -567,9 +567,7 @@ const canApplyReturn = (order) => {
 const applyRefund = (order, item) => {
   refundOrderId.value = order.id
   refundOrderItemId.value = item.id
-  maxRefundAmount.value = Number(item.finalAmount || 0)
-  orderTotalAmount.value = Number(order.finalAmount || 0)
-  isSingleItemOrder.value = order.items?.length === 1
+  maxRefundAmount.value = Number(item.maxRefundAmount ?? 0)
   
   refundForm.value = {
     reason: '',
@@ -617,18 +615,13 @@ const rebuyOrder = async (orderId) => {
 const submitRefund = async () => {
   const amount = Number(refundForm.value.expectedRefundAmount || 0)
   
-  if (amount <= 0) {
+  if (!Number.isFinite(amount) || amount <= 0) {
     ElMessage.warning('退款金额必须大于 0')
     return
   }
   
   if (amount > maxRefundAmount.value) {
-    ElMessage.warning(`退款金额不能超过商品实付金额 ¥${maxRefundAmount.value}`)
-    return
-  }
-  
-  if (isSingleItemOrder.value && amount > orderTotalAmount.value) {
-    ElMessage.warning(`退款金额不能超过订单总金额 ¥${orderTotalAmount.value}`)
+    ElMessage.warning('退款金额不能超过当前可退上限 ¥' + maxRefundAmount.value.toFixed(2))
     return
   }
 
@@ -1112,5 +1105,30 @@ watch(activeTab, () => {
   color: #999 !important;
   border-color: #d9d9d9 !important;
   background-color: #f5f5f5 !important;
+}
+
+@media (max-width: 900px) {
+  .orders-page .page-container { padding: 14px 10px; }
+  .tabs-header { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; }
+  .tab-items { overflow-x: auto; gap: 16px; }
+  .tab-item { flex: none; white-space: nowrap; font-size: 14px; padding: 4px 0 10px; }
+  .search-container { gap: 8px; }
+  .search-container .el-input { max-width: none !important; }
+  .search-container .el-button { height: 32px; padding-inline: 16px; }
+  .orders-list { gap: 12px; }
+  .order-header { display: grid; grid-template-columns: 1fr auto; gap: 4px; padding: 10px; font-size: 12px; }
+  .order-time, .order-no { margin: 0; overflow-wrap: anywhere; }
+  .order-no { grid-area: 2 / 1; }
+  .order-status-tag { grid-area: 1 / 2; justify-self: end; }
+  .order-items { padding: 0 10px 12px; }
+  .order-item { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 8px; }
+  .item-img { width: 58px; height: 58px; }
+  .item-info, .item-price-qty { min-width: 0; overflow-wrap: anywhere; }
+  .item-price-qty { grid-area: 1 / 3; }
+  .multi-item-review { grid-column: 1 / -1; }
+  .order-footer { padding: 10px; }
+  .order-footer, .order-actions, .multi-item-review, .total-info, .discount-tags { flex-wrap: wrap; gap: 8px; }
+  .order-actions, .multi-item-review { justify-content: flex-end; margin-left: auto; }
+  .order-card .el-button { margin: 0; padding-inline: 10px; }
 }
 </style>
