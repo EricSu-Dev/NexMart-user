@@ -46,12 +46,6 @@
             </div>
             
             <div v-if="product.status === 1 || product.status === 2" class="product-assistant-actions">
-              <ProductPriceComparison
-                v-if="product.status === 1 && String(product.id) === String(route.params.id)"
-                :key="product.id" :product-id="product.id"
-                :has-spec="product.hasSpec === 1" :spec-id="selectedSpecId"
-                :spec-name="selectedSpecName"
-              />
               <el-button class="ai-action"
                 @click="router.push({ name: 'AIAssistant', query: { productId: product.id } })">
                 <el-icon><ChatLineRound /></el-icon>问 AI 助手
@@ -222,7 +216,6 @@ import { reviewApi } from '@/api/review'
 import { favoriteApi } from '@/api/favorite'
 import { historyApi } from '@/api/history'
 import { useUserStore } from '@/stores/user'
-import ProductPriceComparison from '@/components/ProductPriceComparison.vue'
 import ProductReviewSummary from '@/components/ProductReviewSummary.vue'
 
 const route = useRoute()
@@ -234,7 +227,6 @@ const product = ref(null)
 const quantity = ref(1)
 const selectedSpecId = ref(null)
 const selectableSpecs = computed(() => [...(product.value?.productSpecList || [])].sort((a, b) => (a.specSort ?? 0) - (b.specSort ?? 0)))
-const selectedSpecName = computed(() => selectableSpecs.value.find(item => String(item.id) === String(selectedSpecId.value))?.specName || '')
 
 const isFavorited = ref(false)
 const favLoading = ref(false)

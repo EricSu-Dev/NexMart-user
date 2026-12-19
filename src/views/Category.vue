@@ -20,70 +20,69 @@
       <!-- 右侧商品网格 -->
       <main class="content-area" v-loading="loading">
         <div class="content-header">
-          <h2 class="current-cat-name">{{ selectedCategory?.name || '全部分类' }}</h2>
-          <span class="product-count">共 {{ products.length }} 件商品</span>
-          
-          <div class="search-sort">
-            <el-button 
-              :type="sortBy === 'price' ? 'primary' : 'default'"
-              :plain="sortBy !== 'price'"
-              size="small"
-              @click="toggleSort('price')"
-            >
-              价格{{ sortBy === 'price' ? (sortOrder === 'asc' ? '↑' : '↓') : '' }}
-            </el-button>
-            <el-button 
-              :type="sortBy === 'sales' ? 'primary' : 'default'"
-              :plain="sortBy !== 'sales'"
-              size="small"
-              @click="toggleSort('sales')"
-            >
-              销量{{ sortBy === 'sales' ? (sortOrder === 'asc' ? '↑' : '↓') : '' }}
-            </el-button>
-            <el-button 
-              :type="sortBy === 'created_at' ? 'primary' : 'default'"
-              :plain="sortBy !== 'created_at'"
-              size="small"
-              @click="toggleSort('created_at')"
-            >
-              新品{{ sortBy === 'created_at' ? (sortOrder === 'asc' ? '↑' : '↓') : '' }}
-            </el-button>
-          </div>
-          
-          <div class="price-filter">
-            <el-input-number 
-              v-model="minPrice" 
-              placeholder="最低价" 
-              size="small" 
-              :min="0" 
-              :step="10"
-              :controls="false"
-              style="width: 80px; margin-right: 8px;"
-            />
-            <span class="price-separator">~</span>
-            <el-input-number 
-              v-model="maxPrice" 
-              placeholder="最高价" 
-              size="small" 
-              :min="0" 
-              :step="10"
-              :controls="false"
-              style="width: 80px; margin-right: 16px;"
-            />
+          <div class="header-row header-main">
+            <div class="title-group">
+              <h2 class="current-cat-name">{{ selectedCategory?.name || '全部分类' }}</h2>
+              <span class="product-count">共 {{ products.length }} 件商品</span>
+            </div>
+            <div class="search-box">
+              <el-input
+                v-model="keyword"
+                class="search-input"
+                placeholder="搜索商品名，输入后自动搜索"
+                clearable
+                :prefix-icon="Search"
+                @keyup.enter="applyNow"
+                @clear="applyNow"
+              />
+            </div>
           </div>
 
-          <div class="search-box">
-            <el-input 
-              v-model="keyword" 
-              placeholder="搜索商品名" 
-              size="small"
-              style="width: 180px;"
-              @keyup.enter="applyFilters"
-            >
-              <template #append>
-                <el-button type="primary" size="small" @click="applyFilters"><el-icon><Search /></el-icon></el-button>
-              </template>
-            </el-input>
+          <div class="header-row header-filters">
+            <div class="sort-group" role="group" aria-label="排序">
+              <span class="filter-caption">排序</span>
+              <div class="sort-pills">
+                <button
+                  v-for="opt in sortOptions"
+                  :key="opt.value"
+                  type="button"
+                  class="sort-pill"
+                  :class="{ active: sortBy === opt.value }"
+                  @click="toggleSort(opt.value)"
+                >
+                  {{ opt.label }}
+                  <span v-if="sortBy === opt.value" class="sort-arrow">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="price-filter" role="group" aria-label="价格区间">
+              <span class="filter-caption">价格区间</span>
+              <div class="price-range" :class="{ 'is-active': minPrice !== '' || maxPrice !== '' }">
+                <span class="price-symbol">¥</span>
+                <el-input
+                  v-model="minPrice"
+                  class="price-input"
+                  placeholder="最低价"
+                  inputmode="decimal"
+                  @input="onPriceInput('min', $event)"
+                  @keyup.enter="applyNow"
+                  @blur="applyNow"
+                />
+                <span class="price-separator">—</span>
+                <span class="price-symbol">¥</span>
+                <el-input
+                  v-model="maxPrice"
+                  class="price-input"
+                  placeholder="最高价"
+                  inputmode="decimal"
+                  @input="onPriceInput('max', $event)"
+                  @keyup.enter="applyNow"
+                  @blur="applyNow"
+                />
+              </div>
+              <button v-if="hasActiveFilters" type="button" class="reset-filter-btn" @click="resetFilters">清空筛选</button>
+            </div>
           </div>
         </div>
         
@@ -171,7 +170,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, computed } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import LoadNotice from '@/components/LoadNotice.vue'
 import { Picture, ShoppingCart, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -199,10 +198,21 @@ const specQuantity = ref(1)
 
 // 搜索和筛选相关
 const keyword = ref('')
-const minPrice = ref(null)
-const maxPrice = ref(null)
+const minPrice = ref('')
+const maxPrice = ref('')
 const sortBy = ref('')
 const sortOrder = ref('desc')
+const sortOptions = [
+  { label: '价格', value: 'price' },
+  { label: '销量', value: 'sales' },
+  { label: '新品', value: 'created_at' }
+]
+const hasActiveFilters = computed(() =>
+  keyword.value.trim() !== '' || minPrice.value !== '' || maxPrice.value !== ''
+)
+let filterTimer = null
+let lastQueryKey = ''
+let productRequestSeq = 0
 
 const loadCategories = async () => {
   categoriesLoading.value = true
@@ -223,8 +233,20 @@ const loadCategories = async () => {
   }
 }
 
+const normalizePrice = (value) => {
+  const text = String(value ?? '').trim()
+  if (text === '') return ''
+  const num = Number(text)
+  return Number.isFinite(num) && num >= 0 ? String(num) : ''
+}
+
+const buildQueryKey = () =>
+  [keyword.value.trim(), normalizePrice(minPrice.value), normalizePrice(maxPrice.value)].join('|')
+
 const loadProducts = async () => {
   if (!selectedCategory.value) return
+  const seq = ++productRequestSeq
+  lastQueryKey = buildQueryKey()
   loading.value = true
   try {
     const params = {
@@ -232,18 +254,21 @@ const loadProducts = async () => {
       size: 100, // Fetch more for simpler view
       categoryId: selectedCategory.value.id
     }
-    if (keyword.value) params.keyword = keyword.value
-    if (minPrice.value !== null && minPrice.value !== '') params.minPrice = minPrice.value
-    if (maxPrice.value !== null && maxPrice.value !== '') params.maxPrice = maxPrice.value
+    if (keyword.value.trim()) params.keyword = keyword.value.trim()
+    const min = normalizePrice(minPrice.value)
+    const max = normalizePrice(maxPrice.value)
+    if (min !== '') params.minPrice = Number(min)
+    if (max !== '') params.maxPrice = Number(max)
     if (sortBy.value) params.sortBy = sortBy.value
     if (sortOrder.value) params.sortOrder = sortOrder.value
 
     const res = await productApi.getPage(params)
+    if (seq !== productRequestSeq) return
     products.value = res.data.records || []
   } catch (error) {
-    ElMessage.error('加载商品失败')
+    if (seq === productRequestSeq) ElMessage.error('加载商品失败')
   } finally {
-    loading.value = false
+    if (seq === productRequestSeq) loading.value = false
   }
 }
 
@@ -315,18 +340,55 @@ const confirmSpecAdd = async () => {
   } catch (error) {}
 }
 
-const applyFilters = () => {
+const clearFilterTimer = () => {
+  if (filterTimer) {
+    clearTimeout(filterTimer)
+    filterTimer = null
+  }
+}
+
+// 立即应用查询（回车、失焦、清空时调用）
+const applyNow = () => {
+  clearFilterTimer()
+  if (buildQueryKey() === lastQueryKey) return
   loadProducts()
+}
+
+// 输入停顿后自动应用，避免每次按键都请求
+const scheduleApply = (delay) => {
+  clearFilterTimer()
+  if (buildQueryKey() === lastQueryKey) return
+  filterTimer = setTimeout(() => {
+    filterTimer = null
+    if (buildQueryKey() === lastQueryKey) return
+    loadProducts()
+  }, delay)
+}
+
+const onPriceInput = (which, value) => {
+  let text = String(value ?? '').replace(/[^\d.]/g, '')
+  const dotIndex = text.indexOf('.')
+  if (dotIndex >= 0) {
+    text = text.slice(0, dotIndex + 1) + text.slice(dotIndex + 1).replace(/\./g, '')
+    const [intPart, decPart = ''] = text.split('.')
+    text = `${intPart}.${decPart.slice(0, 2)}`
+  }
+  text = text.replace(/^0+(?=\d)/, '')
+  if (which === 'min') minPrice.value = text
+  else maxPrice.value = text
 }
 
 const resetFilters = () => {
   keyword.value = ''
-  minPrice.value = null
-  maxPrice.value = null
-  sortBy.value = ''
-  sortOrder.value = 'desc'
+  minPrice.value = ''
+  maxPrice.value = ''
+  clearFilterTimer()
+  lastQueryKey = buildQueryKey()
   loadProducts()
 }
+
+watch(keyword, () => scheduleApply(350))
+watch([minPrice, maxPrice], () => scheduleApply(650))
 
 const toggleSort = (field) => {
   if (field === '') {
@@ -357,6 +419,10 @@ watch(selectedCategory, (newCategory) => {
 
 onMounted(() => {
   loadCategories()
+})
+
+onBeforeUnmount(() => {
+  clearFilterTimer()
 })
 </script>
 
@@ -428,13 +494,30 @@ onMounted(() => {
 
 .content-header {
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
+  flex-direction: column;
+  gap: 14px;
   margin-bottom: 24px;
-  padding-bottom: 16px;
+  padding-bottom: 18px;
   border-bottom: 1px solid var(--border-color-lighter);
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px 16px;
+}
+
+.header-main {
+  justify-content: space-between;
+}
+
+.title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .current-cat-name {
@@ -448,48 +531,166 @@ onMounted(() => {
   font-size: 14px;
   color: var(--text-secondary);
   margin: 0;
-  margin-right: 40px;
+  white-space: nowrap;
 }
 
 .search-box {
   display: flex;
   align-items: center;
+  flex: 0 1 320px;
+  min-width: 220px;
 }
 
-.search-sort {
-  display: flex;
-  gap: 16px;
-  align-items: center;
+.search-input :deep(.el-input__wrapper) {
+  border-radius: 999px;
+  padding: 2px 14px;
+  background: var(--bg-base, #f5f7fa);
+  box-shadow: 0 0 0 1px transparent inset;
+  transition: background-color 0.2s, box-shadow 0.2s;
 }
 
-.search-sort .el-button {
-  font-size: 14px;
-  padding: 8px 16px;
+.search-input :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px var(--border-color-light, #dcdfe6) inset;
 }
 
-.price-filter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.search-input :deep(.el-input__wrapper.is-focus) {
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--primary-color, #409eff) inset, 0 2px 8px rgba(64, 158, 255, 0.12);
 }
 
-.price-separator {
-  margin: 0 4px;
+.search-input :deep(.el-input__inner) {
+  font-size: 13px;
+}
+
+.search-input :deep(.el-input__prefix) {
   color: var(--text-secondary);
 }
 
-@media (max-width: 768px) {
-  .content-header {
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
-  
-  .search-sort,
-  .price-filter {
-    flex-wrap: wrap;
-    justify-content: center;
-  }
+.header-filters {
+  justify-content: space-between;
+}
+
+.filter-caption {
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.sort-group,
+.price-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sort-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-base, #f5f7fa);
+}
+
+.sort-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.sort-pill:hover {
+  color: var(--primary-color, #409eff);
+}
+
+.sort-pill.active {
+  background: #fff;
+  color: var(--primary-color, #409eff);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.sort-arrow {
+  font-size: 12px;
+}
+
+.price-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--bg-base, #f5f7fa);
+  border: 1px solid transparent;
+  transition: all 0.2s;
+}
+
+.price-range:hover {
+  border-color: var(--border-color-light, #dcdfe6);
+}
+
+.price-range.is-active {
+  background: #fff;
+  border-color: var(--primary-color, #409eff);
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.12);
+}
+
+.price-symbol {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.price-filter :deep(.price-input) {
+  width: 68px;
+}
+
+.price-input :deep(.el-input__wrapper) {
+  padding: 0 2px;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.price-input :deep(.el-input__inner) {
+  height: 26px;
+  line-height: 26px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.price-input :deep(.el-input__inner::placeholder) {
+  color: #b0b3bb;
+}
+
+.price-separator {
+  color: #c0c4cc;
+  font-size: 13px;
+}
+
+.reset-filter-btn {
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.reset-filter-btn:hover {
+  color: var(--primary-color, #409eff);
 }
 
 /* Product Grid */
@@ -659,21 +860,32 @@ onMounted(() => {
   .cat-item.active { background: var(--ai-blue); color: white; }
   .content-area { padding: 0; overflow: visible; }
   .content-header {
-    display: grid;
-    grid-template-columns: auto 1fr;
     gap: 10px;
-    border: 0;
-    border-radius: 12px;
     margin-bottom: 12px;
     padding: 12px;
     background: white;
+    border: 0;
+    border-radius: 12px;
+  }
+  .header-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .title-group {
+    justify-content: space-between;
+    align-items: center;
   }
   .current-cat-name { font-size: 16px; }
-  .product-count { margin-right: 0; text-align: right; }
-  .search-sort, .price-filter, .search-box { grid-column: 1 / -1; gap: 8px; }
-  .price-filter { justify-content: center; }
-  .price-filter :deep(.el-input-number) { flex: 1; margin: 0 !important; }
-  .search-box :deep(.el-input) { flex: 1; }
-  .content-header :deep(.el-input__wrapper) { min-height: 32px; }
+  .search-box { flex: 1 1 auto; min-width: 0; }
+  .header-filters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .sort-group { justify-content: space-between; }
+  .price-filter { flex-wrap: wrap; }
+  .price-range { flex: 1; min-width: 0; }
+  .price-filter :deep(.price-input) { flex: 1; width: auto; min-width: 0; }
 }
 </style>

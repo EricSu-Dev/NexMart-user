@@ -114,22 +114,68 @@
           <el-button type="primary" size="large" @click="$router.push('/')">立即去购物</el-button>
         </el-empty>
       </div>
+
+      <section v-if="recommendations.length" class="cart-recommendations" aria-labelledby="cart-recommendation-title">
+        <h2 id="cart-recommendation-title">为你推荐</h2>
+        <div class="recommendation-grid">
+          <RouterLink
+            v-for="item in recommendations"
+            :key="item.id"
+            :to="{ name: 'ProductDetail', params: { id: item.id } }"
+            class="recommendation-card"
+          >
+            <el-image :src="item.coverUrl" fit="cover" class="recommendation-image" lazy />
+            <div class="recommendation-content">
+              <h3>{{ item.name }}</h3>
+              <div class="recommendation-prices">
+                <span>¥{{ item.discountedPrice ?? item.price }}</span>
+                <del v-if="item.discountedPrice != null && Number(item.discountedPrice) < Number(item.price)">
+                  ¥{{ item.price }}
+                </del>
+              </div>
+            </div>
+          </RouterLink>
+        </div>
+      </section>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete } from '@element-plus/icons-vue'
 import { cartApi } from '@/api/cart'
+import { homeApi } from '@/api/home'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 const loading = ref(false)
 const cartItems = ref([])
 const userStore = useUserStore()
+const cartReady = ref(false)
+const homeRecommendations = ref([])
+let activeSession = null
+
+const isCurrentSession = (session) => session !== null && session === activeSession &&
+  session.token === userStore.token && session.userId === userStore.userInfo?.id
+
+const recommendations = computed(() => {
+  if (!cartReady.value) return []
+  const seen = new Set(cartItems.value.map(item => String(item.productId)))
+  const items = []
+  for (const item of homeRecommendations.value) {
+    if (item?.id == null) continue
+    const id = String(item.id)
+    if (seen.has(id) || (item.status != null && [0, 2].includes(Number(item.status))) ||
+        (item.stock != null && Number(item.stock) <= 0)) continue
+    seen.add(id)
+    items.push(item)
+    if (items.length === 8) break
+  }
+  return items
+})
 
 const selectableItems = computed(() => cartItems.value.filter(item => item.specMissing !== true))
 const checkedItems = computed(() => selectableItems.value.filter(item => item.checked))
@@ -150,23 +196,42 @@ const toggleAll = (val) => {
   cartItems.value.forEach(item => { item.checked = item.specMissing !== true && val })
 }
 
-const loadCart = async () => {
+const loadCart = async (session) => {
   loading.value = true
   try {
     const res = await cartApi.getList()
-    // Initialize checked status to false
+    if (!isCurrentSession(session)) return false
     cartItems.value = (res.data || []).map(i => ({ ...i, checked: false }))
-  } catch (error) {
-    ElMessage.error({ message: '获取购物车列表失败', duration: 1500 })
+    cartReady.value = true
+    return true
+  } catch {
+    if (isCurrentSession(session)) {
+      ElMessage.error({ message: '获取购物车列表失败', duration: 1500 })
+    }
+    return false
   } finally {
-    loading.value = false
+    if (isCurrentSession(session)) loading.value = false
+  }
+}
+
+const loadRecommendations = async (session) => {
+  try {
+    const res = await homeApi.getHomeSections()
+    if (isCurrentSession(session)) {
+      const items = res.data?.recommendations
+      homeRecommendations.value = Array.isArray(items) ? items : []
+    }
+  } catch {
+    if (isCurrentSession(session)) homeRecommendations.value = []
   }
 }
 
 const updateQuantity = async (item, val) => {
-  if (item.specMissing === true) return
+  const session = activeSession
+  if (!isCurrentSession(session) || item.specMissing === true) return
   try {
     await cartApi.update(item.id, val)
+    if (!isCurrentSession(session)) return
     // 1. 更新原始小计 (始终使用原价)
     item.subtotal = (Number(item.price) * val).toFixed(2)
     // 2. 更新折后小计 (如果存在活动价)
@@ -175,45 +240,52 @@ const updateQuantity = async (item, val) => {
     }
     userStore.loadCartCount()
   } catch (error) {
+    if (!isCurrentSession(session)) return
     console.error('更新数量失败:', error)
-    // 失败时回滚或刷新
-    loadCart()
+    loadCart(session)
   }
 }
 
 const removeItem = async (id) => {
+  const session = activeSession
+  if (!isCurrentSession(session)) return
   try {
     await ElMessageBox.confirm('确定将该商品从购物车中移除吗？', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning'
     })
+    if (!isCurrentSession(session)) return
     await cartApi.remove(id)
+    if (!isCurrentSession(session)) return
     cartItems.value = cartItems.value.filter(i => i.id !== id)
     userStore.loadCartCount()
     ElMessage.success({ message: '已移除商品', duration: 1500, offset: 80 })
   } catch (error) {
-    if (error !== 'cancel') {
+    if (isCurrentSession(session) && error !== 'cancel') {
       ElMessage.error({ message: '删除失败', duration: 1500 })
     }
   }
 }
 
 const removeChecked = async () => {
-  if (checkedItems.value.length === 0) return
+  const session = activeSession
+  if (!isCurrentSession(session) || checkedItems.value.length === 0) return
   try {
     await ElMessageBox.confirm(`确定删除选中的 ${checkedItems.value.length} 件商品吗？`, '提示', { type: 'warning' })
     const ids = checkedItems.value.map(i => i.id)
     // The backend might not have batch delete, so we do it one by one or explain why not
     // For simplicity with existing cartApi, we loop if batch is missing
     for (const id of ids) {
+      if (!isCurrentSession(session)) return
       await cartApi.remove(id)
     }
+    if (!isCurrentSession(session)) return
     cartItems.value = cartItems.value.filter(i => !i.checked)
     userStore.loadCartCount()
     ElMessage.success({ message: '批量删除成功', duration: 1500 })
   } catch (error) {
-    if (error !== 'cancel') ElMessage.error({ message: '批量删除过程中出错', duration: 1500 })
+    if (isCurrentSession(session) && error !== 'cancel') ElMessage.error({ message: '批量删除过程中出错', duration: 1500 })
   }
 }
 
@@ -223,9 +295,20 @@ const goCheckout = () => {
   router.push({ path: '/checkout', query: { ids: ids.join(',') } })
 }
 
-onMounted(() => {
-  loadCart()
-})
+watch([() => userStore.token, () => userStore.userInfo?.id], async ([token, userId], _, onCleanup) => {
+  cartItems.value = []
+  cartReady.value = false
+  homeRecommendations.value = []
+  loading.value = false
+  if (!token) return
+
+  const session = { token, userId }
+  activeSession = session
+  onCleanup(() => { activeSession = null })
+  if (await loadCart(session) && isCurrentSession(session)) {
+    loadRecommendations(session)
+  }
+}, { immediate: true })
 </script>
 
 <style scoped>
@@ -436,7 +519,94 @@ onMounted(() => {
   border-radius: 25px;
 }
 
+/* Recommendations sit outside the cart container that bounds the sticky checkout bar. */
+.cart-recommendations {
+  margin-top: 32px;
+}
+
+.cart-recommendations h2 {
+  margin: 0 0 16px;
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.recommendation-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  background: var(--bg-white);
+  border: 1px solid var(--border-color-lighter);
+  border-radius: var(--border-radius-large);
+  box-shadow: var(--box-shadow-base);
+  transition: border-color 0.2s;
+}
+
+.recommendation-card:hover {
+  border-color: var(--primary-color);
+}
+
+.recommendation-card:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+.recommendation-image {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #f5f7fa;
+}
+
+.recommendation-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.recommendation-content h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.recommendation-prices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: var(--danger-color);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.recommendation-prices del {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
 @media (max-width: 900px) {
+  .cart-recommendations { margin-top: 24px; }
+  .cart-recommendations h2 { margin-bottom: 12px; font-size: 19px; }
+  .recommendation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .recommendation-content { padding: 10px; }
   .list-header { display: none; }
   .cart-list { margin-bottom: 14px; }
   .cart-item {

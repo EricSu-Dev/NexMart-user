@@ -242,19 +242,19 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
+  justify-content: center;
+  gap: 12px 32px;
 }
 
 .status-select {
   width: 128px;
   max-width: 100%;
-  margin-left: auto;
 }
 
 .filter-group {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-width: 0;
   gap: 8px;
 }
