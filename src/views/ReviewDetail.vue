@@ -43,7 +43,7 @@
       </el-card>
 
       <el-card class="card" style="margin-top:16px">
-        <template #header><span>评论</span></template>
+        <template #header><span>评论（{{ review?.commentCount ?? 0 }}）</span></template>
 
         <div v-if="comments.length" class="comment-list">
           <div v-for="c in comments" :key="c.id" class="comment-item">
@@ -141,6 +141,9 @@ const loadDetail = async () => {
 const loadComments = async () => {
   const res = await reviewApi.getComments(route.params.id)
   comments.value = res.data || []
+  if (replyTo.value && !comments.value.some(comment => comment.id === replyTo.value.id)) {
+    cancelReply()
+  }
 }
 
 const toggleLike = async () => {
@@ -202,16 +205,18 @@ const confirmDeleteReview = async () => {
 }
 
 const confirmDeleteComment = async (commentId) => {
+  const reviewId = route.params.id
   try {
     await ElMessageBox.confirm('确定删除这条评论吗？删除后不可恢复。', '删除评论', {
       type: 'warning',
       confirmButtonText: '删除',
       cancelButtonText: '取消'
     })
-    await reviewApi.deleteComment(route.params.id, commentId)
+    await reviewApi.deleteComment(reviewId, commentId)
+    if (route.params.id !== reviewId) return
+    if (replyTo.value?.id === commentId) cancelReply()
     ElMessage.success('已删除')
-    loadComments()
-    loadDetail()
+    await Promise.all([loadComments(), loadDetail()])
   } catch (error) {}
 }
 

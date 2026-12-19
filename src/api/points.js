@@ -4,8 +4,6 @@ export const pointsApi = {
   // 查询积分商城列表
   getMallList: () => request.get('/user/points/mall'),
 
-  getMallAdvice: (payload) => request.post('/ai/points-mall-advice', payload, { timeout: 25000 }),
-
   // 执行积分兑换
   exchangePoints: (itemId) => request.post(`/user/points/exchange/${itemId}`),
 

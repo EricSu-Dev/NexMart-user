@@ -34,16 +34,13 @@
       <div class="section-title">
         <el-icon><ShoppingBag /></el-icon>
         精选好券兑换
-        <el-button class="points-advice-entry ai-action" @click="pointsAdvice.open()">
-          <el-icon><MagicStick /></el-icon>AI 积分助手
-        </el-button>
       </div>
 
       <div v-if="mallItems.length > 0" class="coupon-grid">
         <div 
           v-for="item in mallItems" 
           :key="item.id" 
-          :class="['coupon-card', { 'is-disabled': item.remained === 0 || totalPoints < item.pointsCost }]"
+          :class="['coupon-card', { 'is-disabled': item.redeemable !== true }]"
         >
           <!-- Left: Coupon Value -->
           <div class="coupon-left">
@@ -61,7 +58,7 @@
               {{ getConditionText(item) }}
             </div>
             <div class="stock-info left-stock">
-              {{ (item.remained === -1 || item.remained >= 1000000000) ? '不限量' : '剩余 ' + item.remained + ' 份' }}
+              {{ item.total === -1 ? '不限量' : '剩余 ' + item.remained + ' 份' }}
             </div>
           </div>
 
@@ -71,32 +68,25 @@
             <p class="scope">领取后全场通用</p>
             <p class="expiry">兑换截止：{{ formatDate(item.receiveEnd) }}</p>
             <div class="limit-info">
-              每人限领：{{ item.perLimit || 1 }}张
+              每人限领：{{ item.perLimit ?? 1 }}张
             </div>
           </div>
 
           <!-- Right: Action Area -->
           <div class="coupon-action">
             <div class="action-wrapper">
-              <div v-if="item.remained !== 0" class="points-cost-hint sidebar-hint">
+              <div class="points-cost-hint">
                 <el-icon><Coin /></el-icon>
                 {{ item.pointsCost }} 积分兑换
               </div>
-              
-              <template v-if="item.remained !== 0">
-                <el-button 
-                  type="primary" 
-                  round 
-                  :disabled="totalPoints < item.pointsCost"
-                  @click="handleExchange(item)"
-                >
-                  {{ totalPoints < item.pointsCost ? '积分不足' : '立即兑换' }}
-                </el-button>
-              </template>
-              <template v-else>
-                <div class="stamp sold-out">已抢光</div>
-              </template>
-              <el-button link type="primary" class="ai-inline" @click="pointsAdvice.open(item.id)">查兑换条件</el-button>
+              <el-button
+                type="primary"
+                round
+                :disabled="!mallReady || exchanging || item.redeemable !== true"
+                @click="handleExchange(item)"
+              >
+                {{ item.redeemable === true ? (mallReady ? '立即兑换' : '暂不可兑换') : item.redemptionReason || '暂不可兑换' }}
+              </el-button>
             </div>
           </div>
           
@@ -108,9 +98,6 @@
       </div>
       <el-empty v-else-if="!loading.mall" description="暂无可兑换的券" />
     </div>
-
-
-    <AiPointsMallAdvice ref="pointsAdvice" />
 
     <!-- Success Dialog -->
     <el-dialog
@@ -153,20 +140,17 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { 
-  Coin, ShoppingBag, List, CirclePlus, Remove, 
-  CircleCheckFilled, Ticket, ArrowRight 
-} from '@element-plus/icons-vue'
+import { Coin, ShoppingBag, CircleCheckFilled } from '@element-plus/icons-vue'
 import { pointsApi } from '@/api/points'
-import AiPointsMallAdvice from '@/components/AiPointsMallAdvice.vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
 
 const loading = reactive({
   mall: false
 })
 
-const pointsAdvice = ref(null)
+const mallReady = ref(false)
+const exchanging = ref(false)
 const totalPoints = ref(0)
 const mallItems = ref([])
 
@@ -178,11 +162,13 @@ const successDialog = reactive({
 
 const loadMallData = async () => {
   loading.mall = true
+  mallReady.value = false
   try {
     const res = await pointsApi.getMallList()
     if (res.code === 200) {
       totalPoints.value = res.data.totalPoints
       mallItems.value = res.data.items || []
+      mallReady.value = true
     }
   } catch (error) {
     console.error('Failed to load points mall:', error)
@@ -193,27 +179,32 @@ const loadMallData = async () => {
 
 
 const handleExchange = async (item) => {
+  if (!mallReady.value || exchanging.value || item.redeemable !== true) return
+  exchanging.value = true
   try {
-    await ElMessageBox.confirm(`确定消耗 ${item.pointsCost} 积分兑换「${item.couponName}」吗？`, '积分兑换', {
-      confirmButtonText: '立即兑换',
-      cancelButtonText: '取消',
-      type: 'info',
-      roundButton: true
-    })
-
-    const res = await pointsApi.exchangePoints(item.id)
-    if (res.code === 200) {
-      successDialog.data = res.data
-      successDialog.visible = true
-      // Update balance immediately
-      totalPoints.value = res.data.remainPoints
-      // Refresh list and logs
-      loadMallData()
-    } else {
-      ElMessage.error(res.message || '兑换失败')
+    try {
+      await ElMessageBox.confirm(`确定消耗 ${item.pointsCost} 积分兑换「${item.couponName}」吗？`, '积分兑换', {
+        confirmButtonText: '立即兑换',
+        cancelButtonText: '取消',
+        type: 'info',
+        roundButton: true
+      })
+    } catch {
+      return
     }
-  } catch (err) {
-    // User canceled
+
+    try {
+      const { data } = await pointsApi.exchangePoints(item.id)
+      successDialog.data = data
+      successDialog.visible = true
+      totalPoints.value = data.remainPoints
+    } finally {
+      await loadMallData()
+    }
+  } catch {
+    // 请求拦截器已提示兑换失败。
+  } finally {
+    exchanging.value = false
   }
 }
 
@@ -322,10 +313,6 @@ onMounted(() => {
   font-weight: 700;
   color: #1e293b;
   margin-bottom: 24px;
-}
-
-.points-advice-entry {
-  margin-left: auto;
 }
 
 .section-title .el-icon {
@@ -468,10 +455,6 @@ onMounted(() => {
   color: #ff8e53;
 }
 
-.sidebar-hint {
-  margin-bottom: 0;
-}
-
 .coupon-action {
   width: 120px;
   display: flex;
@@ -525,17 +508,6 @@ onMounted(() => {
 .coupon-card.is-disabled .unit {
   color: #94a3b8;
 }
-
-.stamp {
-  font-size: 14px;
-  font-weight: 700;
-  border: 2px solid;
-  padding: 4px 8px;
-  transform: rotate(-15deg);
-  border-radius: 4px;
-}
-
-.stamp.sold-out { border-color: #fca5a5; color: #ef4444; }
 
 /* Log Section */
 .log-section {

@@ -157,18 +157,18 @@
               </div>
             </div>
 
-            <!-- AI 智能推荐区域 -->
-            <div v-else class="ai-suggestion-area">
-              <div v-if="aiLoading" class="ai-loading-tip" role="status">
+            <div v-else class="related-results">
+              <p v-if="searchFailed" class="search-alert" role="alert">商品搜索暂不可用，请稍后再试。</p>
+              <div v-else-if="relatedLoading" class="related-loading" role="status">
                 <el-icon class="is-loading"><LoadingIcon /></el-icon>
-                <span>没有完全匹配的商品，AI 正在查找相似商品…</span>
+                <span>没有完全匹配的商品，正在查找相关商品…</span>
               </div>
-              <div v-else-if="aiProducts.length > 0">
-                <div class="ai-suggest-tip"><el-icon><MagicStick /></el-icon>{{ aiSuggestMessage || '为你找到以下相似商品' }}</div>
+              <div v-else-if="relatedProducts.length > 0">
+                <p class="related-tip">没有完全匹配的商品，以下是为你找到的相关商品。</p>
                 <div class="product-grid">
                   <div
                     class="item-card"
-                    v-for="item in aiProducts"
+                    v-for="item in relatedProducts"
                     :key="item.id"
                     @click="goDetail(item.id)"
                   >
@@ -199,8 +199,11 @@
                   </div>
                 </div>
               </div>
-              <p v-else-if="aiFailed" class="ai-alert" role="alert">没有匹配的商品，AI 推荐暂不可用。请换个关键词再试。</p>
-              <el-empty v-else-if="!loading" :description="keyword ? `未找到与「${keyword}」相关的商品` : '暂无商品'" />
+              <p v-else-if="relatedFailed" class="search-alert" role="alert">没有完全匹配的商品，相关商品暂时无法加载。请稍后再试。</p>
+              <el-empty v-else :description="keyword ? `未找到与「${keyword}」相关的商品` : '暂无商品'" />
+              <RouterLink v-if="keyword" class="related-search-link ai-action" :to="{ name: 'AiSearch', query: { q: keyword } }">
+                试试 AI 搜索
+              </RouterLink>
             </div>
 
             <div class="pagination" v-if="total > 0 && products.length > 0">
@@ -282,10 +285,11 @@ const router = useRouter()
 const userStore = useUserStore()
 
 const loading = ref(false)
-const aiLoading = ref(false)
-const aiFailed = ref(false)
-const aiSuggestMessage = ref('')
-const aiProducts = ref([])
+const relatedLoading = ref(false)
+const relatedFailed = ref(false)
+const searchFailed = ref(false)
+let searchRequest = 0
+const relatedProducts = ref([])
 const categories = ref([])
 const products = ref([])
 const total = ref(0)
@@ -294,7 +298,7 @@ const totalCount = computed(() => {
   if (products.value.length > 0) {
     return total.value
   }
-  return aiProducts.value.length
+  return relatedProducts.value.length
 })
 
 // 规格选择相关
@@ -332,16 +336,19 @@ const loadCategories = async () => {
 }
 
 const loadProducts = async () => {
+  const requestId = ++searchRequest
+  const submittedKeyword = keyword.value
   loading.value = true
-  aiSuggestMessage.value = ''
-  aiFailed.value = false
-  aiProducts.value = []
+  searchFailed.value = false
+  relatedFailed.value = false
+  relatedLoading.value = false
+  relatedProducts.value = []
   try {
     const params = {
       current: current.value,
       size: size.value
     }
-    if (keyword.value) params.keyword = keyword.value
+    if (submittedKeyword) params.keyword = submittedKeyword
     if (selectedCategoryId.value) params.categoryId = selectedCategoryId.value
     if (minPrice.value !== null && minPrice.value !== '') params.minPrice = minPrice.value
     if (maxPrice.value !== null && maxPrice.value !== '') params.maxPrice = maxPrice.value
@@ -349,29 +356,35 @@ const loadProducts = async () => {
     if (sortOrder.value) params.sortOrder = sortOrder.value
 
     const res = await productApi.getPage(params)
+    if (requestId !== searchRequest) return
     products.value = res.data?.records || []
     total.value = res.data?.total || 0
     
-    if (products.value.length === 0 && keyword.value) {
-      loadAISuggestions()
+    if (products.value.length === 0 && submittedKeyword) {
+      loadRelatedProducts(submittedKeyword, requestId)
     }
+  } catch {
+    if (requestId !== searchRequest) return
+    products.value = []
+    total.value = 0
+    searchFailed.value = true
   } finally {
-    loading.value = false
+    if (requestId === searchRequest) loading.value = false
   }
 }
 
-const loadAISuggestions = async () => {
-  if (!keyword.value) return
-  aiLoading.value = true
+const loadRelatedProducts = async (submittedKeyword, requestId) => {
+  relatedLoading.value = true
   try {
-    const res = await request.get('/ai/search-suggest', { params: { keyword: keyword.value } })
-    aiSuggestMessage.value = res.data?.message || ''
-    aiProducts.value = res.data?.products || []
-  } catch (error) {
-    aiFailed.value = true
-    console.error('Failed to load AI suggestions:', error)
+    const res = await request.get('/ai/search-suggest', {
+      params: { keyword: submittedKeyword },
+      silent: true
+    })
+    if (requestId === searchRequest) relatedProducts.value = res.data?.products || []
+  } catch {
+    if (requestId === searchRequest) relatedFailed.value = true
   } finally {
-    aiLoading.value = false
+    if (requestId === searchRequest) relatedLoading.value = false
   }
 }
 
@@ -401,7 +414,7 @@ const updateRoute = () => {
 
 const syncFromRoute = () => {
   const q = route.query
-  keyword.value = q.keyword ? String(q.keyword) : ''
+  keyword.value = typeof q.keyword === 'string' ? q.keyword.trim() : ''
   selectedCategoryId.value = q.categoryId ? String(q.categoryId) : null
   minPrice.value = q.minPrice !== undefined ? Number(q.minPrice) : null
   maxPrice.value = q.maxPrice !== undefined ? Number(q.maxPrice) : null
@@ -898,12 +911,12 @@ onMounted(() => {
 }
 
 /* AI 推荐样式 */
-.ai-suggestion-area {
+.related-results {
   padding: 20px 0;
   min-height: 200px;
 }
 
-.ai-loading-tip {
+.related-loading {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -914,21 +927,30 @@ onMounted(() => {
   text-align: center;
 }
 
-.ai-loading-tip .el-icon {
-  color: var(--ai-blue);
+.related-loading .el-icon {
+  color: var(--text-secondary);
   font-size: 22px;
 }
 
-.ai-suggest-tip {
+.related-tip {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
-  background: var(--ai-soft);
-  color: #176aca;
+  background: #f3f5f8;
+  color: var(--text-primary);
   font-size: 14px;
   border-radius: 10px;
   margin-bottom: 18px;
+}
+
+.related-search-link {
+  margin-top: 16px;
+  padding: 8px 12px;
+}
+
+.search-alert {
+  color: var(--text-secondary);
 }
 
 /* 规格选择对话框样式 */

@@ -23,21 +23,18 @@
     <div class="tabs-container">
       <div class="filter-group">
         <label class="filter-label">类型：</label>
-        <el-tabs v-model="activeCouponType" @tab-change="handleTabChange">
+        <el-tabs v-model="activeCouponType" @tab-change="loadCoupons">
           <el-tab-pane label="全部" name="all" />
           <el-tab-pane label="商品券" name="1" />
           <el-tab-pane label="订单券" name="2" />
         </el-tabs>
       </div>
-      <div class="filter-group">
-        <label class="filter-label">状态：</label>
-        <el-tabs v-model="activeTab" @tab-change="handleTabChange">
-          <el-tab-pane label="全部" name="all" />
-          <el-tab-pane label="未使用" name="0" />
-          <el-tab-pane label="已使用" name="1" />
-          <el-tab-pane label="已过期" name="2" />
-        </el-tabs>
-      </div>
+      <el-select v-model="activeStatus" aria-label="券状态" class="status-select" @change="loadCoupons">
+        <el-option label="全部状态" value="all" />
+        <el-option label="未使用" value="0" />
+        <el-option label="已使用" value="1" />
+        <el-option label="已过期" value="2" />
+      </el-select>
     </div>
 
     <div v-loading="loading" class="coupon-container">
@@ -119,32 +116,31 @@ const router = useRouter()
 const route = useRoute()
 const loading = ref(false)
 const coupons = ref([])
-const activeTab = ref('all') // all, 0, 1, 2
+const activeStatus = ref('all') // all, 0, 1, 2
 const activeCouponType = ref('all') // all, 1, 2
 
+let couponRequest = 0
+
 const loadCoupons = async () => {
+  const requestId = ++couponRequest
   loading.value = true
   try {
     const params = {}
-    if (activeTab.value !== 'all') {
-      params.status = parseInt(activeTab.value)
+    if (activeStatus.value !== 'all') {
+      params.status = parseInt(activeStatus.value)
     }
     if (activeCouponType.value !== 'all') {
       params.couponType = parseInt(activeCouponType.value)
     }
     const res = await couponApi.getMyCoupons(params)
-    if (res.code === 200) {
+    if (requestId === couponRequest && res.code === 200) {
       coupons.value = res.data || []
     }
   } catch (error) {
     console.error('加载优惠券失败:', error)
   } finally {
-    loading.value = false
+    if (requestId === couponRequest) loading.value = false
   }
-}
-
-const handleTabChange = () => {
-  loadCoupons()
 }
 
 const formatDate = (dateStr) => {
@@ -244,15 +240,27 @@ onMounted(() => {
 .tabs-container {
   margin-bottom: 30px;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.status-select {
+  width: 128px;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 .filter-group {
   display: flex;
   align-items: center;
-  gap: 16px;
+  min-width: 0;
+  gap: 8px;
+}
+
+.filter-group :deep(.el-tabs) {
+  min-width: 0;
 }
 
 .filter-label {

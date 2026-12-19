@@ -46,7 +46,12 @@
             </div>
             
             <div v-if="product.status === 1 || product.status === 2" class="product-assistant-actions">
-              <ProductPriceComparison v-if="product.status === 1" :key="product.id" :product-id="product.id" />
+              <ProductPriceComparison
+                v-if="product.status === 1 && String(product.id) === String(route.params.id)"
+                :key="product.id" :product-id="product.id"
+                :has-spec="product.hasSpec === 1" :spec-id="selectedSpecId"
+                :spec-name="selectedSpecName"
+              />
               <el-button class="ai-action"
                 @click="router.push({ name: 'AIAssistant', query: { productId: product.id } })">
                 <el-icon><ChatLineRound /></el-icon>问 AI 助手
@@ -54,13 +59,19 @@
             </div>
 
             <div class="spec-section" v-if="product.hasSpec === 1">
-              <SpecSelector
-                :specs="product.productSpecList"
-                v-model="selectedSpecId"
-                :showSpecStock="true"
-                :showSpecItemStock="false"
-                stock-label="库存"
-              />
+              <div class="spec-row">
+                <span class="label">规格：</span>
+                <div class="spec-list" role="group" aria-label="选择商品规格">
+                  <el-button v-for="spec in selectableSpecs" :key="spec.id"
+                    :class="{ active: String(selectedSpecId) === String(spec.id) }"
+                    :aria-pressed="String(selectedSpecId) === String(spec.id)"
+                    :disabled="Number(spec.stock || 0) === 0"
+                    @click="selectedSpecId = spec.id">
+                    {{ spec.specName }}
+                  </el-button>
+                </div>
+              </div>
+              <p class="label">{{ selectedSpecId == null ? '请先选择商品规格' : `所选规格库存：${currentStock} 件` }}</p>
             </div>
 
             <el-divider />
@@ -211,7 +222,6 @@ import { reviewApi } from '@/api/review'
 import { favoriteApi } from '@/api/favorite'
 import { historyApi } from '@/api/history'
 import { useUserStore } from '@/stores/user'
-import SpecSelector from '@/components/SpecSelector.vue'
 import ProductPriceComparison from '@/components/ProductPriceComparison.vue'
 import ProductReviewSummary from '@/components/ProductReviewSummary.vue'
 
@@ -223,6 +233,8 @@ const loading = ref(false)
 const product = ref(null)
 const quantity = ref(1)
 const selectedSpecId = ref(null)
+const selectableSpecs = computed(() => [...(product.value?.productSpecList || [])].sort((a, b) => (a.specSort ?? 0) - (b.specSort ?? 0)))
+const selectedSpecName = computed(() => selectableSpecs.value.find(item => String(item.id) === String(selectedSpecId.value))?.specName || '')
 
 const isFavorited = ref(false)
 const favLoading = ref(false)
@@ -232,13 +244,16 @@ const reviews = ref([])
 const reviewPage = ref({ current: 1, size: 5 })
 const reviewTotal = ref(0)
 const avgRating = ref(0)
+let reviewRequestId = 0
 
 const isImage = (url) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(url)
 
 const loadProduct = async () => {
+  const productId = route.params.id
   loading.value = true
   try {
-    const res = await productApi.getDetail(route.params.id)
+    const res = await productApi.getDetail(productId)
+    if (route.params.id !== productId) return
     if (res.data) {
       product.value = res.data
 
@@ -252,10 +267,11 @@ const loadProduct = async () => {
       product.value = null
     }
   } catch (error) {
+    if (route.params.id !== productId) return
     console.error('加载商品详情失败:', error)
     product.value = null
   } finally {
-    loading.value = false
+    if (route.params.id === productId) loading.value = false
   }
 }
 
@@ -322,18 +338,29 @@ watch(currentStock, (val) => {
 }, { immediate: true })
 
 const loadReviews = async () => {
+  const productId = route.params.id
+  const requestId = ++reviewRequestId
+  const isCurrent = () => requestId === reviewRequestId && productId === route.params.id
+
   reviewLoading.value = true
   try {
     const res = await reviewApi.list({
-      product_id: route.params.id,
+      product_id: productId,
       page: reviewPage.value.current,
       size: reviewPage.value.size
-    })
+    }, { silent: true })
+    if (!isCurrent()) return
+
     reviews.value = res.data.records || []
     reviewTotal.value = res.data.total || 0
     avgRating.value = res.data.avgRating || 0
+  } catch (error) {
+    if (!isCurrent()) return
+
+    const message = error.response?.data?.msg || (!error.isAxiosError && error.message) || '加载评价失败，请稍后重试'
+    ElMessage.error({ message, duration: 1500 })
   } finally {
-    reviewLoading.value = false
+    if (isCurrent()) reviewLoading.value = false
   }
 }
 
@@ -433,6 +460,18 @@ const buyNow = async () => {
     console.error('立即购买失败:', error)
   }
 }
+
+watch(() => route.params.id, () => {
+  selectedSpecId.value = null
+  product.value = null
+  reviews.value = []
+  reviewTotal.value = 0
+  avgRating.value = 0
+  reviewPage.value.current = 1
+  loadProduct()
+  loadReviews()
+  loadFavoriteStatus()
+})
 
 onMounted(() => {
   loadProduct()
