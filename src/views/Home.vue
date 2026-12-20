@@ -30,57 +30,60 @@
       </div>
     </div>
 
-    <!-- 2. 推荐功能卡片 -->
-    <div class="quick-navs">
-      <div class="nav-card coupon-card" @click="$router.push('/coupon/center')">
-        <div class="icon-box">
-          <el-icon :size="32"><Ticket /></el-icon>
-        </div>
-        <div class="nav-info">
-          <span class="nav-title">领券中心</span>
-          <span class="nav-subtitle">大额优惠券限时领</span>
-        </div>
-      </div>
-
-      <div class="nav-card seckill-card" @click="$router.push('/seckill')">
-        <div class="icon-box">
-          <el-icon :size="32"><Timer /></el-icon>
-        </div>
-        <div class="nav-info">
-          <span class="nav-title">秒杀</span>
-          <span class="nav-subtitle">爆款尖货整点抢</span>
-        </div>
-      </div>
-
-      <div class="nav-card points-card" @click="openCheckin">
-        <div class="icon-box">
-          <el-icon :size="32"><Calendar /></el-icon>
-        </div>
-        <div class="nav-info">
-          <span class="nav-title">签到领积分</span>
-          <span class="nav-subtitle">每日签到换好礼</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- 3. 轮播图 -->
-    <div v-if="banners.length || bannerLoading || bannerError" class="carousel-section">
-      <LoadNotice v-if="bannerError" subject="商城活动" :login-required="bannerError === 401" @retry="loadBanners" />
-      <el-skeleton v-else-if="bannerLoading" :rows="3" animated />
-      <el-carousel v-else height="auto" trigger="click" arrow="always">
-        <el-carousel-item v-for="banner in banners" :key="banner.id">
-          <div class="carousel-link" @click="handleBannerClick(banner)">
-            <div v-if="!banner.imageUrl" class="carousel-placeholder bg-color-1">
-              <h2 class="banner-title">{{ banner.title || '活动推广' }}</h2>
-            </div>
-            <div v-else-if="isBannerImageFailed(banner.imageUrl)" class="carousel-placeholder carousel-failed-placeholder">
-              <el-icon :size="36"><Picture /></el-icon>
-              <span>暂无图片</span>
-            </div>
-            <img v-else :key="banner.imageUrl" :src="banner.imageUrl" :alt="banner.title" class="carousel-image" @error="markBannerImageFailed(banner)" />
+    <!-- 2. 快捷入口 + 轮播图 -->
+    <div class="hero-row" :class="{ 'is-single': !showCarousel }">
+      <!-- 2.1 推荐功能卡片 -->
+      <div class="quick-navs">
+        <div class="nav-card coupon-card" @click="$router.push('/coupon/center')">
+          <div class="icon-box">
+            <el-icon :size="32"><Ticket /></el-icon>
           </div>
-        </el-carousel-item>
-      </el-carousel>
+          <div class="nav-info">
+            <span class="nav-title">领券中心</span>
+            <span class="nav-subtitle">大额优惠券限时领</span>
+          </div>
+        </div>
+
+        <div class="nav-card seckill-card" @click="$router.push('/seckill')">
+          <div class="icon-box">
+            <el-icon :size="32"><Timer /></el-icon>
+          </div>
+          <div class="nav-info">
+            <span class="nav-title">秒杀</span>
+            <span class="nav-subtitle">爆款尖货整点抢</span>
+          </div>
+        </div>
+
+        <div class="nav-card points-card" @click="openCheckin">
+          <div class="icon-box">
+            <el-icon :size="32"><Calendar /></el-icon>
+          </div>
+          <div class="nav-info">
+            <span class="nav-title">签到领积分</span>
+            <span class="nav-subtitle">每日签到换好礼</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2.2 轮播图 -->
+      <div v-if="showCarousel" class="carousel-section">
+        <LoadNotice v-if="bannerError" subject="商城活动" :login-required="bannerError === 401" @retry="loadBanners" />
+        <el-skeleton v-else-if="bannerLoading" :rows="3" animated />
+        <el-carousel v-else height="auto" trigger="click" arrow="always">
+          <el-carousel-item v-for="banner in banners" :key="banner.id">
+            <div class="carousel-link" @click="handleBannerClick(banner)">
+              <div v-if="!banner.imageUrl" class="carousel-placeholder bg-color-1">
+                <h2 class="banner-title">{{ banner.title || '活动推广' }}</h2>
+              </div>
+              <div v-else-if="isBannerImageFailed(banner.imageUrl)" class="carousel-placeholder carousel-failed-placeholder">
+                <el-icon :size="36"><Picture /></el-icon>
+                <span>暂无图片</span>
+              </div>
+              <img v-else :key="banner.imageUrl" :src="banner.imageUrl" :alt="banner.title" class="carousel-image" @error="markBannerImageFailed(banner)" />
+            </div>
+          </el-carousel-item>
+        </el-carousel>
+      </div>
     </div>
 
     <p v-if="homeLoading" class="home-status" role="status">正在加载首页商品…</p>
@@ -169,7 +172,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search, Ticket, Timer, Calendar, Picture } from '@element-plus/icons-vue'
 import { productApi } from '@/api/product'
@@ -199,6 +202,7 @@ const banners = ref([])
 const bannerLoading = ref(true)
 const bannerError = ref(null)
 const failedBannerUrls = ref(new Set())
+const showCarousel = computed(() => banners.value.length > 0 || bannerLoading.value || !!bannerError.value)
 
 const checkinDialogVisible = ref(false)
 const openCheckin = () => {
@@ -405,25 +409,34 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
-/* 2. Quick Navs */
-.quick-navs {
-  display: flex;
-  justify-content: center;
-  gap: 24px;
-  margin-bottom: 50px;
+/* 2. Hero Row */
+.hero-row {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 12px 24px;
+  align-items: stretch;
+  max-width: 1200px;
+  margin: 0 auto 30px;
   padding: 0 20px;
-  max-width: 960px;
-  margin-left: auto;
-  margin-right: auto;
+  box-sizing: border-box;
+}
+
+/* 2.1 Quick Navs */
+.quick-navs {
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
 }
 
 .nav-card {
-  flex: 1;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px;
+  min-width: 0;
+  box-sizing: border-box;
   background: var(--bg-white);
-  padding: 18px 28px;
+  padding: 0 16px;
   border-radius: 20px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.05);
   transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
@@ -445,12 +458,13 @@ onUnmounted(() => {
 }
 
 .icon-box {
-  width: 60px;
-  height: 60px;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 16px;
+  border-radius: 14px;
   transition: all 0.3s ease;
   z-index: 2;
 }
@@ -460,6 +474,7 @@ onUnmounted(() => {
 .points-card .icon-box { background: #f0faff; color: #48dbfb; }
 
 .nav-info {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -467,18 +482,23 @@ onUnmounted(() => {
 }
 
 .nav-title {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .nav-subtitle {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-secondary);
   opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nav-card:hover {
+  z-index: 3;
   transform: translateY(-8px);
   box-shadow: 0 20px 40px rgba(0,0,0,0.1);
 }
@@ -499,17 +519,14 @@ onUnmounted(() => {
   box-shadow: 0 10px 30px rgba(0,0,0,0.05);
 }
 
-/* 3. Carousel */
+/* 2.2 Carousel */
 .carousel-section {
   border-radius: var(--border-radius-large);
   overflow: hidden;
-  margin-bottom: 60px;
   box-shadow: var(--box-shadow-base);
-  max-width: 1200px;
-  margin-left: auto;
-  margin-right: auto;
   width: 100%;
-  padding: 0 20px;
+  min-width: 0;
+  aspect-ratio: 8 / 3;
   box-sizing: border-box;
 }
 
@@ -740,38 +757,70 @@ onUnmounted(() => {
 
 
 .hot-keywords {
-  margin-top: 12px;
+  margin: 12px auto 0;
   display: flex;
   align-items: center;
-  width: 100%;
-  max-width: 600px;
+  width: fit-content;
+  max-width: min(100%, 880px);
   justify-content: flex-start;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hot-keywords::-webkit-scrollbar {
+  display: none;
+}
+
+.hot-keywords > * {
+  flex-shrink: 0;
 }
 
 .hot-label {
   color: var(--text-secondary);
   font-size: 13px;
+  white-space: nowrap;
 }
 
 .hot-tag {
   cursor: pointer;
+  white-space: nowrap;
 }
 
 
+@media (min-width: 1024px) {
+  .hero-row.is-single { grid-template-columns: minmax(0, 1fr); }
+  .hero-row.is-single .quick-navs { display: flex; gap: 24px; }
+  .hero-row.is-single .nav-card { flex: 1; gap: 20px; padding: 18px 28px; }
+  .hero-row.is-single .icon-box { width: 60px; height: 60px; flex-basis: 60px; border-radius: 16px; }
+  .hero-row.is-single .nav-title { font-size: 18px; }
+  .hero-row.is-single .nav-subtitle { font-size: 13px; }
+}
+
+@media (max-width: 1023px) {
+  .hero-row {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 0;
+    margin-bottom: 20px;
+  }
+  .quick-navs { display: flex; gap: 12px; }
+  .nav-card { flex: 1; padding: 14px 16px; }
+}
+
 @media (max-width: 900px) {
   .search-section { --sticky-pad-top: 14px; --sticky-gap: 16px; }
-  .hot-keywords { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; }
-  .hot-keywords > * { flex-shrink: 0; }
-  .quick-navs { padding: 0; gap: 8px; margin-bottom: 16px; }
-  .nav-card { flex-direction: column; gap: 6px; padding: 12px 2px; border-radius: 12px; }
+  .hot-keywords { width: 100%; max-width: 600px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; }
+  .quick-navs { gap: 8px; }
+  .nav-card { flex: 1; flex-direction: column; gap: 6px; padding: 12px 2px; border-radius: 12px; }
   .nav-card:hover { transform: none; }
-  .icon-box { width: 40px; height: 40px; border-radius: 12px; }
+  .icon-box { width: 40px; height: 40px; flex-basis: 40px; border-radius: 12px; }
   .icon-box .el-icon { font-size: 24px !important; }
   .nav-title { font-size: 14px; }
   .nav-subtitle { display: none; }
-  .carousel-section { padding: 0; margin-bottom: 20px; }
+  .carousel-section { margin-bottom: 0; }
   .carousel-placeholder h2 { font-size: 20px; }
   .carousel-placeholder p { margin: 0; font-size: 13px; }
   .section-title { font-size: 18px; margin: 0 0 12px; padding-bottom: 8px; }
