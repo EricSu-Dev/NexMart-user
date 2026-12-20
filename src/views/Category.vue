@@ -18,12 +18,12 @@
       </aside>
 
       <!-- 右侧商品网格 -->
-      <main class="content-area" v-loading="loading">
-        <div class="content-header">
+      <main class="content-area" ref="contentAreaRef" v-loading="loading">
+        <div class="content-header" ref="contentHeaderRef">
           <div class="header-row header-main">
             <div class="title-group">
               <h2 class="current-cat-name">{{ selectedCategory?.name || '全部商品' }}</h2>
-              <span class="product-count">共 {{ products.length }} 件商品</span>
+              <span class="product-count">共 {{ total }} 件商品</span>
             </div>
           </div>
 
@@ -114,6 +114,16 @@
             </div>
           </div>
         </div>
+        <div v-if="totalPages > 1" class="pagination-bar">
+          <el-pagination
+            :current-page="currentPage"
+            :page-size="PAGE_SIZE"
+            :total="total"
+            layout="prev, pager, next, jumper"
+            background
+            @current-change="handlePageChange"
+          />
+        </div>
         <LoadNotice v-if="categoryError" subject="商品分类" :login-required="categoryError === 401" @retry="loadCategories" />
         <el-empty v-else-if="!loading && !categoriesLoading && products.length === 0" description="该分类下暂无商品" />
       </main>
@@ -190,6 +200,12 @@ const categoryError = ref(null)
 const categoriesLoading = ref(true)
 const selectedCategory = ref(null)
 const products = ref([])
+const total = ref(0)
+const currentPage = ref(1)
+const PAGE_SIZE = 24
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
+const contentAreaRef = ref(null)
+const contentHeaderRef = ref(null)
 const specDialogVisible = ref(false)
 const specLoading = ref(false)
 const specProduct = ref(null)
@@ -246,15 +262,16 @@ const normalizePrice = (value) => {
 const buildQueryKey = () =>
   [keyword.value.trim(), normalizePrice(minPrice.value), normalizePrice(maxPrice.value)].join('|')
 
-const loadProducts = async () => {
+const loadProducts = async (resetPage = false) => {
   if (!selectedCategory.value) return
+  if (resetPage) currentPage.value = 1
   const seq = ++productRequestSeq
   lastQueryKey = buildQueryKey()
   loading.value = true
   try {
     const params = {
-      current: 1,
-      size: 100, // Fetch more for simpler view
+      current: currentPage.value,
+      size: PAGE_SIZE
     }
     if (selectedCategory.value.id !== ALL_CATEGORY.id) {
       params.categoryId = selectedCategory.value.id
@@ -269,12 +286,48 @@ const loadProducts = async () => {
 
     const res = await productApi.getPage(params)
     if (seq !== productRequestSeq) return
-    products.value = res.data.records || []
+    const data = res.data || {}
+    const nextTotal = Number(data.total) || 0
+    const lastPage = Math.max(1, Math.ceil(nextTotal / PAGE_SIZE))
+    // 商品下架等导致当前页超出总页数时，回退到最后一个有效页重新加载
+    if (currentPage.value > lastPage) {
+      currentPage.value = lastPage
+      loadProducts()
+      return
+    }
+    total.value = nextTotal
+    products.value = data.records || []
   } catch (error) {
     if (seq === productRequestSeq) ElMessage.error('加载商品失败')
   } finally {
     if (seq === productRequestSeq) loading.value = false
   }
+}
+
+const scrollToProductTop = () => {
+  if (typeof window === 'undefined') return
+  if (window.matchMedia('(max-width: 900px)').matches) {
+    // 移动端由页面滚动：把商品网格顶部滚到吸顶筛选栏正下方
+    const header = contentHeaderRef.value
+    const grid = contentAreaRef.value?.querySelector('.product-grid')
+    if (!header || !grid) return
+    const stickyTop = parseFloat(window.getComputedStyle(header).top) || 0
+    const headerHeight = header.offsetHeight
+    const gridDocTop = grid.getBoundingClientRect().top + window.scrollY
+    const target = gridDocTop - stickyTop - headerHeight
+    window.scrollTo({ top: Math.max(0, target), behavior: 'smooth' })
+  } else if (contentAreaRef.value) {
+    // 桌面端由 .content-area 内部滚动
+    contentAreaRef.value.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
+const handlePageChange = (page) => {
+  const nextPage = Math.min(Math.max(1, Number(page) || 1), totalPages.value)
+  if (nextPage === currentPage.value) return
+  currentPage.value = nextPage
+  loadProducts()
+  scrollToProductTop()
 }
 
 const addToCart = async (product) => {
@@ -356,7 +409,7 @@ const clearFilterTimer = () => {
 const applyNow = () => {
   clearFilterTimer()
   if (buildQueryKey() === lastQueryKey) return
-  loadProducts()
+  loadProducts(true)
 }
 
 // 输入停顿后自动应用，避免每次按键都请求
@@ -366,7 +419,7 @@ const scheduleApply = (delay) => {
   filterTimer = setTimeout(() => {
     filterTimer = null
     if (buildQueryKey() === lastQueryKey) return
-    loadProducts()
+    loadProducts(true)
   }, delay)
 }
 
@@ -389,7 +442,7 @@ const resetFilters = () => {
   maxPrice.value = ''
   clearFilterTimer()
   lastQueryKey = buildQueryKey()
-  loadProducts()
+  loadProducts(true)
 }
 
 watch(keyword, () => scheduleApply(350))
@@ -408,7 +461,7 @@ const toggleSort = (field) => {
     sortBy.value = field
     sortOrder.value = 'desc'
   }
-  loadProducts()
+  loadProducts(true)
 }
 
 const selectCategory = (category) => {
@@ -423,7 +476,7 @@ watch(selectedCategory, (newCategory) => {
       path: '/category',
       query: newCategory.id === ALL_CATEGORY.id ? {} : { id: newCategory.id }
     })
-    loadProducts()
+    loadProducts(true)
   }
 })
 
@@ -738,6 +791,18 @@ onBeforeUnmount(() => {
   gap: 20px;
 }
 
+.pagination-bar {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0 4px;
+}
+
+.pagination-bar :deep(.el-pagination) {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 8px;
+}
+
 .item-card {
   background: var(--bg-white);
   border-radius: var(--border-radius-base);
@@ -954,5 +1019,10 @@ onBeforeUnmount(() => {
   .price-filter { flex-wrap: wrap; }
   .price-range { flex: 1; min-width: 0; }
   .price-filter :deep(.price-input) { flex: 1; width: auto; min-width: 0; }
+  .pagination-bar { padding: 16px 0 0; }
+  .pagination-bar :deep(.el-pagination) {
+    --el-pagination-button-width: 28px;
+    row-gap: 10px;
+  }
 }
 </style>
