@@ -185,8 +185,8 @@
 
               <!-- 中间：详细信息 -->
               <div class="coupon-info">
-                <h3 class="name">{{ item.couponName }}</h3>
-                <p class="scope">适用范围：{{ item.couponScope === 1 ? '全场通用' : (item.couponScopeName || '全场通用') }}</p>
+                <h3 class="name" :title="item.couponName">{{ item.couponName }}</h3>
+                <p class="scope" :title="'适用范围：' + (item.couponScope === 1 ? '全场通用' : (item.couponScopeName || '全场通用'))">适用范围：{{ item.couponScope === 1 ? '全场通用' : (item.couponScopeName || '全场通用') }}</p>
                 <p class="expiry">截止时间：{{ formatDate(item.couponReceiveEnd) }}</p>
                 <p class="limit">每人限领：{{ item.couponPerLimit }}张</p>
               </div>
@@ -1179,7 +1179,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
   transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
-  height: 170px;
+  min-height: 170px;
+  height: auto;
   border: 1px solid rgba(0, 0, 0, 0.03);
 }
 
@@ -1248,7 +1249,7 @@ onBeforeUnmount(() => {
 
 .coupon-info {
   flex: 1;
-  padding: 20px 10px 20px 24px;
+  padding: 16px 8px 16px 18px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1259,30 +1260,38 @@ onBeforeUnmount(() => {
 .name {
   font-size: 18px;
   font-weight: 700;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   color: #303133;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
 }
 
 .scope, .expiry, .limit {
   font-size: 13px;
   color: #909399;
-  margin: 4px 0;
+  margin: 3px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .scope {
-  line-height: 1.4;
+  line-height: 1.5;
   white-space: normal;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  word-break: break-all;
+  word-break: break-word;
 }
 
 .coupon-action {
-  width: 110px;
+  width: 100px;
+  flex-shrink: 0;
+  padding: 0 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1310,6 +1319,7 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   text-transform: uppercase;
   user-select: none;
+  white-space: nowrap;
 }
 
 .stamp.received { border-color: #409eff; color: #409eff; }

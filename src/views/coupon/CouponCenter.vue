@@ -69,9 +69,12 @@
 
           <!-- 中间：详细信息 -->
           <div class="coupon-info">
-            <h3 class="name">{{ coupon.name }}</h3>
-            <p class="scope">适用范围：{{ coupon.scope === 1 ? '全场通用' : (coupon.scopeName || coupon.scopeDesc) }}</p>
-            <p class="expiry">截止时间：{{ formatDate(coupon.receiveEnd) }}</p>
+            <h3 class="name" :title="coupon.name">{{ coupon.name }}</h3>
+            <p class="scope" :title="'适用范围：' + scopeLabel(coupon)">适用范围：{{ scopeLabel(coupon) }}</p>
+            <p v-if="coupon.unreceivableReason === 'NOT_STARTED'" class="expiry">
+              开始时间：{{ formatDate(coupon.receiveStart) }}
+            </p>
+            <p v-else class="expiry">截止时间：{{ formatDate(coupon.receiveEnd) }}</p>
             <p class="limit">每人限领：{{ coupon.perLimit }}张</p>
           </div>
 
@@ -87,8 +90,8 @@
               </el-button>
             </template>
             <template v-else>
-              <div :class="['stamp', coupon.remained <= 0 ? 'sold-out' : 'received']">
-                {{ coupon.remained <= 0 ? '已领完' : '暂不可领' }}
+              <div :class="['stamp', stampClass(coupon)]">
+                {{ stampText(coupon) }}
               </div>
             </template>
           </div>
@@ -164,6 +167,27 @@ const handleReceive = async (coupon) => {
 const formatDate = (dateStr) => {
   if (!dateStr) return '-'
   return dayjs(dateStr).format('YYYY-MM-DD HH:mm')
+}
+
+const scopeLabel = (coupon) => {
+  if (coupon.scope === 1) return '全场通用'
+  return coupon.scopeName || coupon.scopeDesc || '全场通用'
+}
+
+const stampText = (coupon) => {
+  switch (coupon.unreceivableReason) {
+    case 'NOT_STARTED': return '未开始'
+    case 'SOLD_OUT': return '已抢完'
+    case 'LIMIT_REACHED': return '已达限领'
+    case 'EXPIRED': return '已过期'
+    default: return coupon.remained <= 0 ? '已抢完' : '暂不可领'
+  }
+}
+
+const stampClass = (coupon) => {
+  if (coupon.unreceivableReason === 'SOLD_OUT') return 'sold-out'
+  if (!coupon.unreceivableReason && coupon.remained <= 0) return 'sold-out'
+  return 'received'
 }
 
 onMounted(async () => {
@@ -299,7 +323,8 @@ onMounted(async () => {
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
   transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
-  height: 170px;
+  min-height: 170px;
+  height: auto;
   border: 1px solid rgba(0, 0, 0, 0.03);
 }
 
@@ -368,7 +393,7 @@ onMounted(async () => {
 
 .coupon-info {
   flex: 1;
-  padding: 20px 10px 20px 24px; /* 减小右侧边距 */
+  padding: 16px 8px 16px 18px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -390,26 +415,32 @@ onMounted(async () => {
 .name {
   font-size: 18px;
   font-weight: 700;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   color: var(--text-primary);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
 }
 
 .scope, .expiry, .limit {
   font-size: 13px;
   color: var(--text-secondary);
-  margin: 4px 0;
+  margin: 3px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .scope {
-  line-height: 1.4;
+  line-height: 1.5;
   white-space: normal;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  word-break: break-all;
+  word-break: break-word;
 }
 
 .stock-info {
@@ -419,7 +450,9 @@ onMounted(async () => {
 }
 
 .coupon-action {
-  width: 110px; /* 略微调整宽度配合印章 */
+  width: 100px;
+  flex-shrink: 0;
+  padding: 0 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -447,6 +480,7 @@ onMounted(async () => {
   border-radius: 4px;
   text-transform: uppercase;
   user-select: none;
+  white-space: nowrap;
 }
 
 .stamp.received { border-color: #bfbfbf; color: #bfbfbf; }
