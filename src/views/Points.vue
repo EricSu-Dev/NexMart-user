@@ -1,6 +1,6 @@
 <template>
   <div class="points-page">
-    <!-- 1. Breadcrumb navigation -->
+    <!-- Breadcrumb navigation -->
     <div class="breadcrumb-container">
       <el-breadcrumb separator="/">
         <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
@@ -9,108 +9,122 @@
     </div>
 
     <div class="main-content">
-      <!-- 2. Combined Dashboard (Check-in + Mall) -->
-      <section class="content-section dashboard-section">
-        <div class="dashboard-grid">
-          <!-- Left: Check-in Info -->
-          <div class="checkin-part">
-            <div class="points-data">
-              <span class="label">当前总积分</span>
-              <div class="value-container">
+      <!-- 顶部：签到卡 + 积分商城入口 -->
+      <section class="hero-section">
+        <!-- 签到卡 -->
+        <div class="checkin-card">
+          <div class="checkin-main">
+            <div class="points-block">
+              <span class="points-label">
+                <el-icon><Coin /></el-icon>
+                当前总积分
+              </span>
+              <div class="points-value">
                 <span class="value">{{ state.totalPoints }}</span>
+                <span class="unit">积分</span>
               </div>
+              <span v-if="state.consecutiveDays > 0" class="streak-pill">
+                连续签到 <strong>{{ state.consecutiveDays }}</strong> 天
+              </span>
             </div>
-            <div class="checkin-action">
-              <el-button 
-                class="primary-red-btn"
+
+            <div class="checkin-side">
+              <el-button
+                class="checkin-btn"
                 :class="{ 'is-checked': state.todayChecked }"
-                :disabled="state.todayChecked" 
-                @click="doCheckin"
+                :disabled="state.todayChecked"
                 :loading="loading.checkin"
+                @click="doCheckin"
               >
                 <el-icon v-if="state.todayChecked"><CircleCheckFilled /></el-icon>
+                <el-icon v-else><Calendar /></el-icon>
                 {{ state.todayChecked ? '今日已打卡' : '立即签到领积分' }}
               </el-button>
-              <p class="consecutive-text" v-if="state.consecutiveDays > 0">
-                已逐渐变得富有：连续签到 <span class="highlight">{{ state.consecutiveDays }}</span> 天
-              </p>
-              <div class="logs-link-wrapper" v-if="state.consecutiveDays > 0">
-                <el-link type="danger" underline="never" @click="$router.push('/points/logs')">
-                  查看积分明细 <el-icon><ArrowRight /></el-icon>
-                </el-link>
-              </div>
+              <el-link class="logs-link" :underline="false" @click="$router.push('/points/logs')">
+                查看积分明细 <el-icon><ArrowRight /></el-icon>
+              </el-link>
             </div>
           </div>
+        </div>
 
-          <!-- Divider Removed -->
-
-          <!-- Right: Mall Teaser -->
-          <div class="mall-part" @click="$router.push('/points/mall')">
-            <div class="mall-content-wrapper">
-              <div class="mall-text">
-                <h3>积分兑换好礼</h3>
-                <p>小积分 抽大奖</p>
-                <el-button type="warning" size="small" round>进入积分商城</el-button>
-              </div>
-              <div class="mall-icon">
-                <img src="https://img.icons8.com/bubbles/100/gift.png" alt="Gift" />
-              </div>
-            </div>
+        <!-- 积分商城入口卡 -->
+        <div class="mall-card" @click="$router.push('/points/mall')">
+          <div class="mall-text">
+            <h3>积分兑换好礼</h3>
+            <p>小积分 · 抽大奖</p>
+            <span class="mall-btn">进入积分商城 <el-icon><ArrowRight /></el-icon></span>
+          </div>
+          <div class="mall-icon">
+            <el-icon><Present /></el-icon>
           </div>
         </div>
       </section>
 
-      <!-- 4. Calendar Grid Section -->
-      <section class="content-section calendar-section">
-        <div class="section-header">
-          <h2 class="section-title">
-            <el-icon><Calendar /></el-icon>
-            签到日历
-          </h2>
+      <!-- 签到日历 -->
+      <section class="calendar-card">
+        <div class="calendar-header">
+          <div class="calendar-title-wrap">
+            <h2 class="calendar-title">
+              <el-icon><Calendar /></el-icon>
+              签到日历
+            </h2>
+            <span class="month-count">本月已签 {{ monthCheckedCount }} 天</span>
+          </div>
           <div class="month-selector">
-            <el-button link class="arrow-btn" @click="prevMonth"><el-icon><ArrowLeft /></el-icon></el-button>
+            <button class="month-arrow" type="button" @click="prevMonth">
+              <el-icon><ArrowLeft /></el-icon>
+            </button>
             <span class="month-label">{{ currentYear }}年{{ currentMonth }}月</span>
-            <el-button link class="arrow-btn" @click="nextMonth" :disabled="isCurrentMonth"><el-icon><ArrowRight /></el-icon></el-button>
+            <button class="month-arrow" type="button" :disabled="isCurrentMonth" @click="nextMonth">
+              <el-icon><ArrowRight /></el-icon>
+            </button>
           </div>
         </div>
-        
-        <div class="calendar-wrapper">
-          <div class="weekdays">
-            <div v-for="day in weekdays" :key="day" class="weekday">{{ day }}</div>
+
+        <div class="weekdays">
+          <div
+            v-for="(day, idx) in weekdays"
+            :key="day"
+            class="weekday"
+            :class="{ weekend: idx === 0 || idx === 6 }"
+          >{{ day }}</div>
+        </div>
+
+        <div class="days-grid">
+          <div
+            v-for="empty in firstDayOffset"
+            :key="'empty-' + empty"
+            class="day-cell empty"
+          ></div>
+          <div
+            v-for="day in daysInMonth"
+            :key="'day-' + day"
+            class="day-cell"
+            :class="{
+              'is-checked': state.checkedDays.includes(day),
+              'is-today': isToday(day),
+              'is-past': isPast(day) && !state.checkedDays.includes(day)
+            }"
+          >
+            <span class="day-number">{{ day }}</span>
+            <span v-if="state.checkedDays.includes(day)" class="day-tag">已签</span>
+            <span v-else-if="isToday(day)" class="day-tag">今天</span>
           </div>
-          <div class="days-grid">
-            <div 
-              v-for="empty in firstDayOffset" 
-              :key="'empty-' + empty" 
-              class="day-cell empty"
-            ></div>
-            <div 
-              v-for="day in daysInMonth" 
-              :key="'day-' + day" 
-              class="day-cell"
-              :class="{
-                'is-checked': state.checkedDays.includes(day),
-                'is-today': isToday(day)
-              }"
-            >
-              <div class="cell-content">
-                <span class="day-number">{{ day }}</span>
-              </div>
-            </div>
-          </div>
+        </div>
+
+        <div class="calendar-legend">
+          <span class="legend-item"><i class="dot checked"></i>已签到</span>
+          <span class="legend-item"><i class="dot today"></i>今天</span>
         </div>
       </section>
-
-      <!-- Removed Tasks Section -->
     </div>
   </div>
 </template>
 
 <script setup>
-import { reactive, computed, onMounted, ref, watch } from 'vue'
-import { 
-  Calendar, Check, CircleCheckFilled, Star, 
-  ShoppingBag, ChatDotRound, Share, ArrowRight, ArrowLeft 
+import { reactive, computed, onMounted, ref } from 'vue'
+import {
+  Calendar, CircleCheckFilled, Present, ArrowRight, ArrowLeft, Coin
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
@@ -139,9 +153,16 @@ const weekdays = ['日', '一', '二', '三', '四', '五', '六']
 
 const daysInMonth = computed(() => new Date(currentYear.value, currentMonth.value, 0).getDate())
 const firstDayOffset = computed(() => new Date(currentYear.value, currentMonth.value - 1, 1).getDay())
+const monthCheckedCount = computed(() => state.checkedDays.length)
 
 const isToday = (day) => day === realDay && currentMonth.value === realMonth && currentYear.value === realYear
 const isCurrentMonth = computed(() => currentYear.value === realYear && currentMonth.value === realMonth)
+
+const isPast = (day) => {
+  if (currentYear.value !== realYear) return currentYear.value < realYear
+  if (currentMonth.value !== realMonth) return currentMonth.value < realMonth
+  return day < realDay
+}
 
 const prevMonth = () => {
   if (currentMonth.value === 1) {
@@ -163,19 +184,13 @@ const nextMonth = () => {
   fetchStatus()
 }
 
-const mockTasks = [
-  { id: 1, name: '完成购物', desc: '每消费 10 元积 1 分', points: 50, icon: 'ShoppingBag', bgColor: '#e3f2fd', done: false },
-  { id: 2, name: '发表评价', desc: '分享购物体验', points: 10, icon: 'ChatDotRound', bgColor: '#f3e5f5', done: false },
-  { id: 3, name: '分享好友', desc: '邀请好友注册', points: 30, icon: 'Share', bgColor: '#fff3e0', done: false }
-]
-
 const fetchStatus = async () => {
   loading.status = true
   try {
     // 强制把参数拼接到 URL 上，防止被自定义的 request 拦截器吞掉 params 对象
     const url = `/user/checkin/status?year=${currentYear.value}&month=${currentMonth.value}`
     const res = await request.get(url)
-    
+
     if (res.code === 200 && res.data) {
       // 后端已支持按年月查询历史数据，直接赋值
       state.checkedDays = res.data.checkedDays || []
@@ -194,10 +209,9 @@ const fetchStatus = async () => {
   }
 }
 
-
 const doCheckin = async () => {
   if (state.todayChecked) return
-  
+
   loading.checkin = true
   try {
     const res = await request.post('/user/checkin')
@@ -206,11 +220,11 @@ const doCheckin = async () => {
       state.consecutiveDays = data.consecutiveDays || state.consecutiveDays + 1
       state.totalPoints = data.totalPoints || state.totalPoints
       state.todayChecked = true
-      
+
       if (!state.checkedDays.includes(realDay)) {
         state.checkedDays.push(realDay)
       }
-      
+
       let msg = `签到成功！获得 ${data.pointsEarned} 积分。`
       if (data.bonusRemark) msg += ` ${data.bonusRemark}`
       ElMessage.success({
@@ -234,399 +248,607 @@ onMounted(() => {
 <style scoped>
 .points-page {
   min-height: 100vh;
-  background-color: #f8fafc;
+  background: #f6f7fb;
   padding-bottom: 60px;
 }
 
-/* Breadcrumb */
 .breadcrumb-container {
   max-width: 1000px;
   margin: 20px auto 0;
   padding: 0 20px;
 }
 
-/* Main Content */
 .main-content {
   max-width: 1000px;
-  margin: 30px auto 30px;
+  margin: 22px auto 30px;
   padding: 0 20px;
 }
 
-/* Dashboard Styling (Combined Check-in + Mall) */
-.dashboard-grid {
-  display: flex;
-  align-items: stretch; /* Make children same height */
-  gap: 0;
-  padding: 0;
-  border-radius: 24px;
+/* ---------- 顶部卡片区 ---------- */
+.hero-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.checkin-card {
+  position: relative;
   overflow: hidden;
-}
-
-.checkin-part {
-  flex: 3;
-  text-align: center;
-  padding: 40px 20px;
-  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+  border-radius: 22px;
+  padding: 26px 30px;
+  background: linear-gradient(135deg, #ff6b5e 0%, #ff4d4f 55%, #ef3b3f 100%);
   color: #fff;
-}
-
-.mall-part {
-  flex: 2;
-  cursor: pointer;
-  padding: 40px 20px;
-  background: linear-gradient(135deg, #fbd38d 0%, #f6ad55 100%); /* Deeper Gold */
+  box-shadow: 0 16px 30px -16px rgba(255, 77, 79, 0.6);
   display: flex;
   align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
 }
 
-.mall-part:hover {
-  background: linear-gradient(135deg, #f6ad55 0%, #ed8936 100%);
+.checkin-card::before,
+.checkin-card::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
 }
 
-.mall-content-wrapper {
+.checkin-card::before {
+  width: 220px;
+  height: 220px;
+  right: -70px;
+  top: -90px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 70%);
+}
+
+.checkin-card::after {
+  width: 160px;
+  height: 160px;
+  left: -50px;
+  bottom: -90px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 70%);
+}
+
+.checkin-main {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-evenly;
-  gap: 20px;
+  gap: 28px;
 }
 
-.mall-text h3 {
-  font-size: 19px;
-  font-weight: 800;
-  color: #744210; /* Darker brown for contrast */
-  margin: 0 0 10px;
+.points-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
 }
 
-.mall-text p {
-  font-size: 14px;
-  color: #975a16;
-  margin-bottom: 20px;
-}
-
-.mall-icon img {
-  width: 90px;
-  filter: drop-shadow(0 6px 10px rgba(0,0,0,0.1));
-}
-
-.points-data .label {
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 14px;
+.points-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.5px;
+  color: rgba(255, 255, 255, 0.88);
 }
 
-.value-container {
-  margin: 12px 0 20px;
+.points-label .el-icon {
+  font-size: 15px;
 }
 
-.value {
-  font-size: 84px; /* Back to bigger size */
-  font-weight: 900;
-  color: #fff; /* White text on red background */
-  line-height: 1;
-  text-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
-}
-
-.primary-red-btn {
-  height: 52px;
-  padding: 0 44px;
-  font-size: 17px;
-  font-weight: 700;
-  border-radius: 26px;
-  border: none;
-  background: #fff;
-  color: #e53e3e; /* Red button on red background */
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
-}
-
-.primary-red-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 20px rgba(0, 0, 0, 0.15);
-  background: #fdf2f2;
-}
-
-.primary-red-btn.is-checked {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-  box-shadow: none;
-}
-
-.consecutive-text {
-  margin-top: 20px;
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 13px;
-}
-
-.logs-link-wrapper {
+.points-value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   margin-top: 8px;
 }
 
-.logs-link-wrapper :deep(.el-link) {
-  background: rgba(255, 255, 255, 0.15);
-  padding: 4px 12px;
-  border-radius: 12px;
-  color: #fff !important;
+.value {
+  font-size: 58px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.unit {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.checkin-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 176px;
+  padding-left: 28px;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.checkin-btn {
+  width: 100%;
+  height: 46px;
+  padding: 0 24px;
+  border-radius: 23px;
+  border: none;
+  background: #fff;
+  color: #ff4d4f;
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 10px 20px -8px rgba(0, 0, 0, 0.25);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.checkin-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: #fff7f7;
+  box-shadow: 0 14px 24px -10px rgba(0, 0, 0, 0.3);
+}
+
+.checkin-btn.is-checked,
+.checkin-btn.is-checked.is-disabled,
+.checkin-btn.is-checked:disabled {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  box-shadow: none;
+  opacity: 1;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.checkin-btn.is-loading {
+  background: #fff;
+  color: #ff4d4f;
+  opacity: 1;
+}
+
+.streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
   font-size: 12px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 4px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.streak-pill strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff3bf;
+  margin: 0 1px;
+}
+
+.logs-link {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.logs-link :deep(.el-link__inner) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.logs-link:hover {
+  color: #fff !important;
+}
+
+/* 商城入口卡 */
+.mall-card {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  border-radius: 22px;
+  padding: 24px 24px;
+  background: linear-gradient(135deg, #fffaf0 0%, #ffeccf 100%);
+  border: 1px solid #ffe3ba;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   transition: all 0.3s ease;
 }
 
-.logs-link-wrapper :deep(.el-link:hover) {
-  background: rgba(255, 255, 255, 0.25);
+.mall-card::after {
+  content: '';
+  position: absolute;
+  right: -36px;
+  bottom: -46px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(255, 183, 77, 0.2);
+  pointer-events: none;
 }
 
-.highlight {
-  color: #fefcbf;
-  font-weight: 700;
+.mall-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 28px -16px rgba(255, 159, 67, 0.65);
+}
+
+.mall-text {
+  position: relative;
+  z-index: 1;
+}
+
+.mall-text h3 {
+  margin: 0 0 6px;
   font-size: 18px;
-  margin: 0 2px;
+  font-weight: 800;
+  color: #8a4b08;
 }
 
-.content-section {
-  background: #fff;
-  border-radius: 24px;
-  padding: 0; /* Padding handled by internal parts */
-  margin-bottom: 24px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(0, 0, 0, 0.02);
-  overflow: hidden;
+.mall-text p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #b07a3a;
 }
 
-.calendar-section {
-  padding: 30px;
+.mall-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #ffa940, #ff7a18);
+  padding: 7px 14px;
+  border-radius: 999px;
+  box-shadow: 0 8px 14px -6px rgba(255, 122, 24, 0.65);
 }
 
-.section-title {
+.mall-icon {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 18px;
-  font-weight: 700;
-  color: #1e293b;
-  margin: 0 0 24px;
+  justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 12px 20px -12px rgba(255, 159, 67, 0.7);
 }
 
-.section-title .el-icon {
-  color: #e53e3e; /* Theme color */
+.mall-icon .el-icon {
+  font-size: 36px;
+  color: #ff8a1f;
 }
 
-/* Calendar Section */
-.section-header {
+/* ---------- 签到日历 ---------- */
+.calendar-card {
+  background: #fff;
+  border-radius: 22px;
+  padding: 24px 28px 20px;
+  box-shadow: 0 12px 30px -20px rgba(15, 23, 42, 0.22);
+  border: 1px solid #eef0f4;
+}
+
+.calendar-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.calendar-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.calendar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.calendar-title .el-icon {
+  font-size: 19px;
+  color: #ff4d4f;
+}
+
+.month-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #ff4d4f;
+  background: #fff1f0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
 .month-selector {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.arrow-btn {
-  font-size: 18px;
-  color: #64748b;
+  gap: 4px;
+  background: #f7f8fa;
+  border-radius: 999px;
   padding: 4px;
 }
 
-.arrow-btn:hover {
-  color: #e53e3e;
+.month-arrow {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
-.arrow-btn.is-disabled {
+.month-arrow:hover:not(:disabled) {
+  background: #fff;
+  color: #ff4d4f;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.month-arrow:disabled {
   color: #cbd5e1;
+  cursor: not-allowed;
 }
 
 .month-label {
-  font-weight: 600;
-  color: #64748b;
-  background: #f1f5f9;
-  padding: 4px 12px;
-  border-radius: 12px;
+  min-width: 96px;
+  text-align: center;
   font-size: 14px;
-}
-
-.calendar-wrapper {
-  background: #fff;
+  font-weight: 600;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
 }
 
 .weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  text-align: center;
-  margin-bottom: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #f1f5f9;
 }
 
 .weekday {
-  font-size: 13px;
+  text-align: center;
+  font-size: 12px;
   font-weight: 600;
   color: #94a3b8;
+}
+
+.weekday.weekend {
+  color: #f0a1a1;
 }
 
 .days-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 12px;
+  gap: 10px;
 }
 
 .day-cell {
-  aspect-ratio: 1;
-  border-radius: 16px;
-  background: #f8fafc;
+  position: relative;
+  height: 74px;
+  border-radius: 14px;
+  background: #f8f9fb;
+  border: 1px solid transparent;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  cursor: default;
-  transition: all 0.3s ease;
-  border: 2px solid transparent;
+  gap: 3px;
+  transition: all 0.25s ease;
+}
+
+.day-cell:hover:not(.is-checked):not(.empty) {
+  background: #fff5f5;
+  border-color: #ffe0e0;
 }
 
 .day-cell.empty {
   background: transparent;
+  border-color: transparent;
   visibility: hidden;
 }
 
-.cell-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+.day-number {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
 }
 
-.day-number {
-  font-size: 16px;
+.day-tag {
+  font-size: 10px;
+  line-height: 1;
   font-weight: 600;
-  color: #475569;
+  color: #ff4d4f;
+}
+
+.day-cell.is-past .day-number {
+  color: #a8b3c4;
 }
 
 .day-cell.is-today {
-  /* Special today highlight removed per user request */
-  background: #f8fafc;
+  background: #fff;
+  border: 1.5px solid #ffb3b3;
 }
 
 .day-cell.is-today .day-number {
-  color: #475569;
+  color: #ff4d4f;
+  font-weight: 700;
 }
 
 .day-cell.is-checked {
-  background: #ed9521; /* Deep Blue background */
-  border: none; 
-  transform: scale(1.02);
+  background: linear-gradient(135deg, #ff7b72 0%, #ff4d4f 100%);
+  border-color: transparent;
+  box-shadow: 0 10px 18px -10px rgba(255, 77, 79, 0.6);
+}
+
+.day-cell.is-checked:hover {
+  transform: translateY(-2px);
 }
 
 .day-cell.is-checked .day-number {
-  color: #fff; /* Number changed to white for contrast */
-  font-weight: 800;
-}
-
-
-/* Tasks Section */
-.task-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.task-card {
-  display: flex;
-  align-items: center;
-  padding: 16px;
-  border-radius: 16px;
-  background: #f8fafc;
-}
-
-.task-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 16px;
-}
-
-.task-info {
-  flex: 1;
-}
-
-.task-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: #1e293b;
-  margin-bottom: 4px;
-}
-
-.task-desc {
-  font-size: 13px;
-  color: #64748b;
-}
-
-.task-reward {
-  margin: 0 20px;
-  font-weight: 700;
-  color: #e53e3e;
-}
-
-/* Mall Teaser */
-.mall-banner {
-  height: 160px;
-  background: linear-gradient(135deg, #feb2b2 0%, #e53e3e 100%);
-  border-radius: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 60px;
-  cursor: pointer;
-  overflow: hidden;
-}
-
-.banner-text h2 {
   color: #fff;
-  font-size: 24px;
-  margin-bottom: 8px;
+  font-weight: 700;
 }
 
-.banner-text p {
-  color: rgba(255, 255, 255, 0.9);
-  margin-bottom: 20px;
+.day-cell.is-checked .day-tag {
+  color: rgba(255, 255, 255, 0.92);
 }
 
-.banner-img img {
-  width: 140px;
+.calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 12px;
+  color: #94a3b8;
 }
 
-@media (max-width: 640px) {
-  .header-content {
-    padding: 0 10px;
-  }
-  .points-card {
-    padding: 24px 15px;
-  }
-  .value { font-size: 48px; }
-  .mall-banner { padding: 0 20px; }
-  .banner-img { display: none; }
-  .primary-red-btn { padding: 0 30px; }
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.dot.checked {
+  background: linear-gradient(135deg, #ff7b72, #ff4d4f);
+}
+
+.dot.today {
+  background: #fff;
+  border: 1.5px solid #ffb3b3;
+}
+
+/* ---------- 响应式 ---------- */
 @media (max-width: 900px) {
-  .breadcrumb-container, .main-content { padding: 0; }
-  .dashboard-grid { flex-direction: column; }
-  .checkin-part { padding: 20px 12px; }
-  .mall-part { padding: 12px 18px; }
-  .mall-icon img { width: 60px; }
-  .mall-content-wrapper { gap: 8px; justify-content: space-between; }
-  .value { font-size: 38px; }
-  .primary-red-btn { height: 42px; }
-  .calendar-section { padding: 12px; }
-  .section-header { flex-wrap: wrap; gap: 8px; }
-  .section-title { font-size: 16px; gap: 5px; }
-  .month-selector { gap: 2px; }
-  .month-label { padding: 4px; font-size: 14px; }
-  .days-grid { gap: 4px; }
-  .day-number { font-size: 14px; }
+  .breadcrumb-container,
+  .main-content {
+    padding: 0 14px;
+  }
+
+  .hero-section {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .checkin-card {
+    padding: 22px 20px;
+  }
+
+  .checkin-main {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .checkin-side {
+    align-items: flex-start;
+    min-width: 0;
+    padding-left: 0;
+    padding-top: 16px;
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+  }
+
+  .checkin-btn {
+    width: auto;
+    padding: 0 26px;
+  }
+
+  .value {
+    font-size: 46px;
+  }
+
+  .mall-card {
+    padding: 20px;
+  }
+
+  .mall-icon {
+    width: 60px;
+    height: 60px;
+  }
+
+  .mall-icon .el-icon {
+    font-size: 30px;
+  }
+
+  .calendar-card {
+    padding: 18px 14px 14px;
+  }
+
+  .calendar-title {
+    font-size: 16px;
+  }
+
+  .days-grid {
+    gap: 6px;
+  }
+
+  .day-cell {
+    height: 58px;
+    border-radius: 12px;
+  }
+
+  .day-number {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .day-cell {
+    height: 48px;
+    border-radius: 10px;
+  }
+
+  .day-number {
+    font-size: 13px;
+  }
+
+  .day-tag {
+    display: none;
+  }
+
+  .month-count {
+    display: none;
+  }
+
+  .month-label {
+    min-width: 84px;
+    font-size: 13px;
+  }
 }
 </style>

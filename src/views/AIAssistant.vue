@@ -827,7 +827,15 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
 }
-.chat-header { padding: 16px 26px; justify-content: space-between; border-bottom: 1px solid var(--ai-line); }
+.chat-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 16px 26px;
+  border-bottom: 1px solid var(--ai-line);
+}
+.header-content { grid-column: 2; justify-content: center; }
+.chat-header-actions { grid-column: 3; justify-self: end; }
 .header-content, .header-titles { min-width: 0; }
 .header-titles strong { font-size: 18px; }
 .header-titles strong span { font-size: 14px; margin-left: 4px; color: #176aca; }

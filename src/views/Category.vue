@@ -532,6 +532,7 @@ onBeforeUnmount(() => {
   padding: 16px 20px;
   font-size: 15px;
   color: var(--text-primary);
+  text-align: center;
   cursor: pointer;
   transition: all 0.2s;
   border-left: 3px solid transparent;
@@ -588,7 +589,7 @@ onBeforeUnmount(() => {
 }
 
 .header-main {
-  justify-content: flex-start;
+  justify-content: center;
 }
 
 .title-group {
@@ -1004,7 +1005,7 @@ onBeforeUnmount(() => {
     gap: 10px;
   }
   .title-group {
-    justify-content: space-between;
+    justify-content: center;
     align-items: center;
   }
   .current-cat-name { font-size: 16px; }

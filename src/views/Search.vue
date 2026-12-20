@@ -193,9 +193,12 @@
               </div>
               <p v-else-if="relatedFailed" class="search-alert" role="alert">没有完全匹配的商品，相关商品暂时无法加载。请稍后再试。</p>
               <el-empty v-else :description="keyword ? `未找到与「${keyword}」相关的商品` : '暂无商品'" />
-              <RouterLink v-if="keyword" class="related-search-link ai-action" :to="{ name: 'AiSearch', query: { q: keyword } }">
-                试试 AI 搜索
-              </RouterLink>
+
+              <div v-if="keyword && !relatedLoading && relatedProducts.length === 0" class="related-ai-entry">
+                <RouterLink class="related-search-link ai-action" :to="{ name: 'AiSearch', query: { q: keyword } }">
+                  <el-icon><MagicStick /></el-icon>试试 AI 搜索
+                </RouterLink>
+              </div>
             </div>
 
             <div class="pagination" v-if="total > 0 && products.length > 0">
@@ -261,7 +264,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ShoppingCart, Loading as LoadingIcon, Search } from '@element-plus/icons-vue'
+import { ShoppingCart, Loading as LoadingIcon, Search, MagicStick } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
 import { productApi } from '@/api/product'
@@ -939,9 +942,21 @@ onMounted(() => {
   margin-bottom: 18px;
 }
 
+.related-results :deep(.el-empty) {
+  padding-bottom: 0;
+}
+
+.related-ai-entry {
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+  padding: 0 0 12px;
+}
+
 .related-search-link {
-  margin-top: 16px;
-  padding: 8px 12px;
+  padding: 0 18px;
+  height: 36px;
+  font-weight: 600;
 }
 
 .search-alert {

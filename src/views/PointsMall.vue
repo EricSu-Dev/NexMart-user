@@ -13,10 +13,18 @@
     <div class="page-header">
       <div class="header-content">
         <div class="title-box">
-          <h1 class="title">积分商城</h1>
-          <RouterLink :to="{ name: 'AIAssistant' }" class="ai-action points-ai-link">
-            <el-icon class="ai-decor"><MagicStick /></el-icon>问 AI 积分怎么用
-          </RouterLink>
+          <div class="title-icon">
+            <el-icon><Present /></el-icon>
+          </div>
+          <div class="title-text">
+            <h1 class="title">积分商城</h1>
+            <p class="subtitle">签到攒积分，好券随心兑 · 共 {{ mallItems.length }} 款好券</p>
+            <RouterLink :to="{ path: '/points' }" class="checkin-link">
+              <el-icon><Calendar /></el-icon>
+              去签到赚积分
+              <el-icon class="arrow"><ArrowRight /></el-icon>
+            </RouterLink>
+          </div>
         </div>
         
         <!-- My Points Highlight -->
@@ -142,7 +150,7 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { Coin, ShoppingBag, CircleCheckFilled, MagicStick } from '@element-plus/icons-vue'
+import { Coin, ShoppingBag, CircleCheckFilled, Present, Calendar, ArrowRight } from '@element-plus/icons-vue'
 import { pointsApi } from '@/api/points'
 import { ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
@@ -245,44 +253,139 @@ onMounted(() => {
 }
 
 .header-content {
+  position: relative;
+  overflow: hidden;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: linear-gradient(135deg, #fff 0%, #fffaf0 100%);
-  padding: 30px;
+  gap: 24px;
+  background: linear-gradient(135deg, #fff8ec 0%, #fff1da 55%, #ffe7c4 100%);
+  padding: 28px 32px;
+  border-radius: 22px;
+  box-shadow: 0 12px 30px -20px rgba(255, 159, 67, 0.65);
+  border: 1px solid #ffe3ba;
+}
+
+.header-content::before,
+.header-content::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.header-content::before {
+  width: 220px;
+  height: 220px;
+  right: 120px;
+  top: -110px;
+  background: radial-gradient(circle, rgba(255, 183, 77, 0.26) 0%, rgba(255, 183, 77, 0) 70%);
+}
+
+.header-content::after {
+  width: 160px;
+  height: 160px;
+  left: -50px;
+  bottom: -90px;
+  background: radial-gradient(circle, rgba(255, 107, 107, 0.14) 0%, rgba(255, 107, 107, 0) 70%);
+}
+
+.title-box {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.title-icon {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
   border-radius: 20px;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.03);
-  border: 1px solid #ffecec;
+  background: linear-gradient(135deg, #ffa940, #ff7a18);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 20px -10px rgba(255, 122, 24, 0.7);
+}
+
+.title-icon .el-icon {
+  font-size: 32px;
+}
+
+.title-text {
+  min-width: 0;
 }
 
 .title {
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 800;
-  margin-bottom: 8px;
+  line-height: 1.2;
+  margin: 0;
   background: linear-gradient(135deg, #ff6b6b, #ff8e53);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
-.points-ai-link { margin-top: 4px; }
+.subtitle {
+  margin: 6px 0 10px;
+  font-size: 13px;
+  color: #a86a2c;
+}
+
+.checkin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #ffa940, #ff7a18);
+  padding: 6px 14px;
+  border-radius: 999px;
+  text-decoration: none;
+  box-shadow: 0 8px 14px -6px rgba(255, 122, 24, 0.65);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.checkin-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 16px -6px rgba(255, 122, 24, 0.75);
+}
+
+.checkin-link .arrow {
+  font-size: 12px;
+}
 
 .my-points-card {
-  text-align: right;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  text-align: center;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 4px;
+  padding: 16px 26px;
+  background: rgba(255, 255, 255, 0.86);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 12px 22px -16px rgba(180, 110, 30, 0.45);
 }
 
 .my-points-card .label {
   font-size: 13px;
-  color: #64748b;
+  color: #8a6a45;
 }
 
 .point-value {
   display: flex;
   align-items: center;
   gap: 8px;
-  justify-content: flex-end;
+  justify-content: center;
 }
 
 .point-value .num {
@@ -576,5 +679,32 @@ onMounted(() => {
   background-color: #f8fafc !important;
   color: #475569;
   font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .header-content {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 22px 20px;
+    gap: 16px;
+  }
+
+  .title-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+  }
+
+  .title-icon .el-icon {
+    font-size: 26px;
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  .my-points-card {
+    align-self: stretch;
+  }
 }
 </style>

@@ -2,7 +2,7 @@
   <div class="orders-page">
     <div class="page-container">
       <div class="orders-sticky">
-        <h2 class="page-title">我的订单</h2>
+        <h2 class="page-title"><span>我的订单</span></h2>
 
         <!-- Tab 切换栏 -->
         <div class="tabs-header">
@@ -727,10 +727,37 @@ watch(activeTab, () => {
 }
 
 .page-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
   font-size: 24px;
   color: var(--text-primary);
   margin: 0 0 30px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-align: center;
+}
+
+.page-title span {
+  color: #2f80ed;
+}
+
+.page-title::before,
+.page-title::after {
+  content: '';
+  flex: none;
+  width: 48px;
+  height: 3px;
+  border-radius: 3px;
+}
+
+.page-title::before {
+  background: linear-gradient(90deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
+}
+
+.page-title::after {
+  background: linear-gradient(270deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
 }
 
 /* Tabs */

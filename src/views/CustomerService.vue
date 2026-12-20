@@ -1225,8 +1225,8 @@ onUnmounted(() => {
 }
 
 .chat-header {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   padding: 16px 24px;
   border-bottom: 1px solid var(--border-color-lighter);
@@ -1234,13 +1234,40 @@ onUnmounted(() => {
 }
 
 .chat-header h2 {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #2f80ed;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.chat-header h2::before,
+.chat-header h2::after {
+  content: '';
+  flex: none;
+  width: 36px;
+  height: 3px;
+  border-radius: 3px;
+}
+
+.chat-header h2::before {
+  background: linear-gradient(90deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
+}
+
+.chat-header h2::after {
+  background: linear-gradient(270deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
 }
 
 .status {
+  grid-column: 3;
+  justify-self: end;
   font-size: 13px;
   color: var(--text-secondary);
   padding: 4px 12px;

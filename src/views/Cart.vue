@@ -1,7 +1,7 @@
 <template>
   <div class="cart-page">
     <div class="page-container">
-      <h2 class="page-title">购物车</h2>
+      <h2 class="page-title"><span>购物车</span></h2>
 
       <div v-loading="loading">
         <template v-if="cartItems.length > 0">
@@ -331,10 +331,37 @@ watch([() => userStore.token, () => userStore.userInfo?.id], async ([token, user
 }
 
 .page-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 3px;
   color: var(--text-primary);
-  margin-bottom: 30px;
+  margin: 0 0 30px;
+  text-align: center;
+}
+
+.page-title span {
+  color: #2f80ed;
+}
+
+.page-title::before,
+.page-title::after {
+  content: '';
+  flex: none;
+  width: 48px;
+  height: 3px;
+  border-radius: 3px;
+}
+
+.page-title::before {
+  background: linear-gradient(90deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
+}
+
+.page-title::after {
+  background: linear-gradient(270deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
 }
 
 /* Table Header */
