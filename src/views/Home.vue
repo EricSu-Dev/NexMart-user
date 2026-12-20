@@ -67,13 +67,17 @@
     <div v-if="banners.length || bannerLoading || bannerError" class="carousel-section">
       <LoadNotice v-if="bannerError" subject="商城活动" :login-required="bannerError === 401" @retry="loadBanners" />
       <el-skeleton v-else-if="bannerLoading" :rows="3" animated />
-      <el-carousel v-else height="300px" trigger="click" arrow="always">
+      <el-carousel v-else height="auto" trigger="click" arrow="always">
         <el-carousel-item v-for="banner in banners" :key="banner.id">
           <div class="carousel-link" @click="handleBannerClick(banner)">
             <div v-if="!banner.imageUrl" class="carousel-placeholder bg-color-1">
               <h2 class="banner-title">{{ banner.title || '活动推广' }}</h2>
             </div>
-            <img v-else :src="banner.imageUrl" :alt="banner.title" class="carousel-image" />
+            <div v-else-if="isBannerImageFailed(banner.imageUrl)" class="carousel-placeholder carousel-failed-placeholder">
+              <el-icon :size="36"><Picture /></el-icon>
+              <span>暂无图片</span>
+            </div>
+            <img v-else :key="banner.imageUrl" :src="banner.imageUrl" :alt="banner.title" class="carousel-image" @error="markBannerImageFailed(banner)" />
           </div>
         </el-carousel-item>
       </el-carousel>
@@ -91,11 +95,7 @@
       <div class="product-grid">
         <div class="item-card" v-for="item in hotSales" :key="item.id" @click="goToProductDetail(item)">
           <div class="item-img">
-            <img v-if="item.coverUrl" :src="item.coverUrl" :alt="item.name" />
-            <div v-else class="mock-image">
-              <el-icon :size="32"><Picture /></el-icon>
-              <span>暂无图片</span>
-            </div>
+            <ProductImage :src="item.coverUrl" :alt="item.name" loading="lazy" class="item-cover" />
             <div v-if="item.promotionName" class="promotion-badge">{{ item.promotionName }}</div>
           </div>
           <div class="item-info">
@@ -119,11 +119,7 @@
       <div class="product-grid">
         <div class="item-card" v-for="item in newArrivals" :key="item.id" @click="goToProductDetail(item)">
           <div class="item-img">
-            <img v-if="item.coverUrl" :src="item.coverUrl" :alt="item.name" />
-            <div v-else class="mock-image">
-              <el-icon :size="32"><Picture /></el-icon>
-              <span>暂无图片</span>
-            </div>
+            <ProductImage :src="item.coverUrl" :alt="item.name" loading="lazy" class="item-cover" />
             <div v-if="item.promotionName" class="promotion-badge">{{ item.promotionName }}</div>
           </div>
           <div class="item-info">
@@ -148,11 +144,7 @@
       <div class="product-grid">
         <div class="item-card" v-for="item in recommendations" :key="item.id" @click="goToProductDetail(item)">
           <div class="item-img">
-            <img v-if="item.coverUrl" :src="item.coverUrl" :alt="item.name" />
-            <div v-else class="mock-image">
-              <el-icon :size="32"><Picture /></el-icon>
-              <span>暂无图片</span>
-            </div>
+            <ProductImage :src="item.coverUrl" :alt="item.name" loading="lazy" class="item-cover" />
             <div v-if="item.promotionName" class="promotion-badge">{{ item.promotionName }}</div>
           </div>
           <div class="item-info">
@@ -188,6 +180,7 @@ import { searchApi } from '@/api/search'
 import { useUserStore } from '@/stores/user'
 import AiSearchEntry from '@/components/AiSearchEntry.vue'
 import HomeRecommendationReason from '@/components/HomeRecommendationReason.vue'
+import ProductImage from '@/components/ProductImage.vue'
 
 /* =========================================
    NOTE: ALL REAL API IMPORTS ARE COMMENTED OUT 
@@ -205,6 +198,7 @@ const hotKeywords = ref([])
 const banners = ref([])
 const bannerLoading = ref(true)
 const bannerError = ref(null)
+const failedBannerUrls = ref(new Set())
 
 const checkinDialogVisible = ref(false)
 const openCheckin = () => {
@@ -216,7 +210,11 @@ const fallbackHotKeywords = [
   '\u85af\u7247',
   '\u53ef\u4e50',
   '\u9762\u5305',
-  '\u6c34\u679c'
+  '\u6c34\u679c',
+  '\u8033\u673a',
+  '\u997c\u5e72',
+  '\u575a\u679c',
+  '\u5496\u5561'
 ]
 
 const loadHotKeywords = async () => {
@@ -246,13 +244,25 @@ const loadBanners = async () => {
   try {
     const res = await bannerApi.getList()
     banners.value = res.data || []
+    failedBannerUrls.value = new Set()
   } catch (error) {
     console.error('Failed to load banners:', error)
     banners.value = []
+    failedBannerUrls.value = new Set()
     bannerError.value = error.response?.status || -1
   } finally {
     bannerLoading.value = false
   }
+}
+
+const isBannerImageFailed = (url) => !!url && failedBannerUrls.value.has(url)
+
+const markBannerImageFailed = (banner) => {
+  const url = banner?.imageUrl
+  if (!url || failedBannerUrls.value.has(url)) return
+  const next = new Set(failedBannerUrls.value)
+  next.add(url)
+  failedBannerUrls.value = next
 }
 
 const handleBannerClick = (banner) => {
@@ -348,11 +358,29 @@ onUnmounted(() => {
 
 /* 1. Search Section */
 .search-section {
+  --sticky-pad-top: 12px;
+  --sticky-gap: 18px;
+  position: sticky;
+  top: calc(var(--nav-height, 64px) + var(--notice-height, 28px));
+  z-index: 30;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  margin: 0 0 30px;
+  padding-top: var(--sticky-pad-top);
+  margin: calc(-1 * var(--sticky-pad-top)) 0 var(--sticky-gap);
+  background: var(--bg-base);
+}
+
+.search-section::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--sticky-gap);
+  background: var(--bg-base);
+  pointer-events: none;
 }
 
 .search-wrapper {
@@ -395,7 +423,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 20px;
   background: var(--bg-white);
-  padding: 24px 28px;
+  padding: 18px 28px;
   border-radius: 20px;
   box-shadow: 0 10px 30px rgba(0,0,0,0.05);
   transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
@@ -485,6 +513,11 @@ onUnmounted(() => {
   box-sizing: border-box;
 }
 
+.carousel-section :deep(.el-carousel__container) {
+  height: auto !important;
+  aspect-ratio: 8 / 3;
+}
+
 .carousel-placeholder {
   width: 100%;
   height: 100%;
@@ -498,6 +531,12 @@ onUnmounted(() => {
 
 .carousel-placeholder h2 { font-size: 28px; margin: 0 0 8px; font-weight: 800; letter-spacing: 2px;}
 .carousel-placeholder p { font-size: 16px; opacity: 0.9; }
+.carousel-failed-placeholder {
+  gap: 8px;
+  background: var(--bg-base, #f5f7fa);
+  color: var(--text-secondary, #909399);
+  font-size: 14px;
+}
 
 .bg-color-1 { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%); }
 .bg-color-2 { background: linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%); }
@@ -602,14 +641,17 @@ onUnmounted(() => {
   position: relative;
 }
 
-.item-img img {
+.item-cover {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  flex: 0 0 100%;
+}
+
+.item-img :deep(img) {
   transition: transform 0.3s ease;
 }
 
-.item-card:hover .item-img img {
+.item-card:hover .item-img :deep(img) {
   transform: scale(1.05);
 }
 
@@ -719,7 +761,7 @@ onUnmounted(() => {
 
 
 @media (max-width: 900px) {
-  .search-section { margin-bottom: 16px; }
+  .search-section { --sticky-pad-top: 14px; --sticky-gap: 16px; }
   .hot-keywords { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0; }
   .hot-keywords > * { flex-shrink: 0; }
   .quick-navs { padding: 0; gap: 8px; margin-bottom: 16px; }
@@ -730,7 +772,6 @@ onUnmounted(() => {
   .nav-title { font-size: 14px; }
   .nav-subtitle { display: none; }
   .carousel-section { padding: 0; margin-bottom: 20px; }
-  .carousel-section :deep(.el-carousel__container) { height: clamp(135px, 42vw, 260px) !important; }
   .carousel-placeholder h2 { font-size: 20px; }
   .carousel-placeholder p { margin: 0; font-size: 13px; }
   .section-title { font-size: 18px; margin: 0 0 12px; padding-bottom: 8px; }

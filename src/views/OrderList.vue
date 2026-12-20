@@ -1,32 +1,34 @@
 <template>
   <div class="orders-page">
     <div class="page-container">
-      <h2 class="page-title">我的订单</h2>
+      <div class="orders-sticky">
+        <h2 class="page-title">我的订单</h2>
 
-      <!-- Tab 切换栏 -->
-      <div class="tabs-header">
-        <div class="tab-items">
-          <div class="tab-item" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">全部</div>
-          <div class="tab-item" :class="{ active: activeTab === 'paying' }" @click="activeTab = 'paying'">待付款</div>
-          <div class="tab-item" :class="{ active: activeTab === 'pending' }" @click="activeTab = 'pending'">待发货</div>
-          <div class="tab-item" :class="{ active: activeTab === 'receiving' }" @click="activeTab = 'receiving'">待收货</div>
-          <div class="tab-item" :class="{ active: activeTab === 'completed' }" @click="activeTab = 'completed'">已完成</div>
-          <div class="tab-item" :class="{ active: activeTab === 'cancelled' }" @click="activeTab = 'cancelled'">已取消</div>
-        </div>
-        <div class="search-container">
-          <el-input
-            v-model="searchKeyword"
-            placeholder="搜索订单号"
-            clearable
-            @keyup.enter="handleSearch"
-            @clear="handleSearch"
-            style="max-width: 200px"
-          >
-            <template #prefix>
-              <el-icon><Search /></el-icon>
-            </template>
-          </el-input>
-          <el-button type="primary" @click="handleSearch" size="small">搜索</el-button>
+        <!-- Tab 切换栏 -->
+        <div class="tabs-header">
+          <div class="tab-items">
+            <div class="tab-item" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">全部</div>
+            <div class="tab-item" :class="{ active: activeTab === 'paying' }" @click="activeTab = 'paying'">待付款</div>
+            <div class="tab-item" :class="{ active: activeTab === 'pending' }" @click="activeTab = 'pending'">待发货</div>
+            <div class="tab-item" :class="{ active: activeTab === 'receiving' }" @click="activeTab = 'receiving'">待收货</div>
+            <div class="tab-item" :class="{ active: activeTab === 'completed' }" @click="activeTab = 'completed'">已完成</div>
+            <div class="tab-item" :class="{ active: activeTab === 'cancelled' }" @click="activeTab = 'cancelled'">已取消</div>
+          </div>
+          <div class="search-container">
+            <el-input
+              v-model="searchKeyword"
+              placeholder="搜索订单号或商品名称"
+              clearable
+              @keyup.enter="handleSearch"
+              @clear="handleSearch"
+              style="max-width: 220px"
+            >
+              <template #prefix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
+            <el-button type="primary" @click="handleSearch" size="small">搜索</el-button>
+          </div>
         </div>
       </div>
 
@@ -120,18 +122,19 @@
 
                 <div class="item-price-qty">
                   <div class="price-container">
-                    <span class="p-price">¥{{ item.price }}</span>
+                    <span class="p-price">¥{{ orderItemPrice(item) }}</span>
+                    <del v-if="isPriceReduced(orderItemPrice(item), item.price)" class="original-price">¥{{ item.price }}</del>
                   </div>
                   <span class="p-qty">x{{ item.quantity }}</span>
                   <div class="subtotal-container">
-                    <template v-if="item.finalAmount && item.finalAmount !== item.originalAmount">
+                    <template v-if="isPriceReduced(item.finalAmount, item.originalAmount)">
                       <div class="subtotal-row">
                         <span class="original-subtotal">¥{{ item.originalAmount }}</span>
                         <span class="actual-subtotal">¥{{ item.finalAmount }}</span>
                       </div>
                     </template>
                     <template v-else>
-                      <span class="subtotal">¥{{ item.finalAmount || item.originalAmount }}</span>
+                      <span class="subtotal">¥{{ item.finalAmount ?? item.originalAmount }}</span>
                     </template>
                   </div>
                 </div>
@@ -144,14 +147,14 @@
                 <div class="final-pay">
                   实付金额：
                   <div class="price-container">
-                    <template v-if="order.finalAmount && order.finalAmount !== order.originalAmount">
+                    <template v-if="isPriceReduced(order.finalAmount, order.originalAmount)">
                       <div class="price-row">
                         <span class="original-price">¥{{ order.originalAmount }}</span>
                         <span class="actual-price">¥{{ order.finalAmount }}</span>
                       </div>
                     </template>
                     <template v-else>
-                      <span class="p-price">¥{{ order.originalAmount }}</span>
+                      <span class="p-price">¥{{ order.finalAmount ?? order.originalAmount }}</span>
                     </template>
                   </div>
                 </div>
@@ -307,6 +310,7 @@
 </template>
 
 <script setup>
+import { isPriceReduced } from '@/utils/price'
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Picture, Search, Clock } from '@element-plus/icons-vue'
@@ -317,6 +321,7 @@ import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 const route = useRoute()
+const orderItemPrice = item => item.seckillPrice ?? item.promotionalPrice ?? item.actualPrice ?? item.discountedPrice ?? item.price
 const userStore = useUserStore()
 
 const activeTab = ref('all')
@@ -710,6 +715,17 @@ watch(activeTab, () => {
   padding: 30px 40px;
 }
 
+.orders-sticky {
+  --sticky-pad-top: 10px;
+  position: sticky;
+  top: calc(var(--nav-height, 64px) + var(--notice-height, 28px));
+  z-index: 20;
+  margin-top: calc(-1 * var(--sticky-pad-top));
+  padding-top: var(--sticky-pad-top);
+  padding-bottom: 20px;
+  background: var(--bg-white);
+}
+
 .page-title {
   font-size: 24px;
   color: var(--text-primary);
@@ -723,7 +739,7 @@ watch(activeTab, () => {
   align-items: center;
   justify-content: space-between;
   border-bottom: 2px solid var(--border-color-lighter);
-  margin-bottom: 20px;
+  margin-bottom: 0;
   padding-bottom: 16px;
 }
 
@@ -1109,7 +1125,8 @@ watch(activeTab, () => {
 
 @media (max-width: 900px) {
   .orders-page .page-container { padding: 14px 10px; }
-  .tabs-header { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; }
+  .orders-sticky { padding-bottom: 12px; }
+  .tabs-header { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 0; padding-bottom: 12px; }
   .tab-items { overflow-x: auto; gap: 16px; }
   .tab-item { flex: none; white-space: nowrap; font-size: 14px; padding: 4px 0 10px; }
   .search-container { gap: 8px; }

@@ -59,11 +59,9 @@
             :to="{ name: 'ProductDetail', params: { id: product.id } }"
             class="product-card"
           >
-            <el-image class="product-image" :src="product.coverUrl" :alt="product.name" fit="contain" loading="lazy">
-              <template #error><span class="no-image">暂无图片</span></template>
-            </el-image>
+            <ProductImage class="product-image" :src="product.coverUrl" :alt="product.name" fit="contain" loading="lazy" />
             <div class="product-body">
-              <h3>{{ product.name }}</h3>
+              <h3 :title="product.name">{{ product.name }}</h3>
               <div class="product-prices">
                 <span class="current-price">¥{{ product.discountedPrice ?? product.price }}</span>
                 <span
@@ -99,6 +97,7 @@ import { searchApi } from '@/api/search'
 import { useUserStore } from '@/stores/user'
 import AiSearchRecommendations from '@/components/AiSearchRecommendations.vue'
 import AiMark from '@/components/AiMark.vue'
+import ProductImage from '@/components/ProductImage.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -361,13 +360,6 @@ onUnmounted(() => { mounted = false })
   background: #f7f8fc;
 }
 
-.no-image {
-  display: grid;
-  height: 100%;
-  place-items: center;
-  color: var(--ai-muted);
-}
-
 .product-body { padding: 12px 14px 14px; }
 .product-body h3 { margin: 0 0 9px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .product-prices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
@@ -375,6 +367,16 @@ onUnmounted(() => { mounted = false })
 .original-price { text-decoration: line-through; color: var(--ai-muted); font-size: 13px; }
 .product-stock { display: inline-block; margin-top: 5px; color: var(--ai-muted); font-size: 13px; }
 .pagination { justify-content: center; margin-top: 22px; }
+
+@media (min-width: 901px) {
+  .product-body h3 {
+    height: 2.8em;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
 
 @media (max-width: 900px) {
   .ai-search-page { padding: 14px 12px 24px; }

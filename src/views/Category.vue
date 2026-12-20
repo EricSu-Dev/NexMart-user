@@ -5,12 +5,12 @@
       <!-- 左侧分类栏 -->
       <aside class="sidebar">
         <ul class="category-list">
-          <li 
-            v-for="cat in categories" 
+          <li
+            v-for="cat in categoryOptions"
             :key="cat.id"
             class="cat-item"
             :class="{ active: selectedCategory?.id === cat.id }"
-            @click="selectedCategory = cat"
+            @click="selectCategory(cat)"
           >
             {{ cat.name }}
           </li>
@@ -22,19 +22,8 @@
         <div class="content-header">
           <div class="header-row header-main">
             <div class="title-group">
-              <h2 class="current-cat-name">{{ selectedCategory?.name || '全部分类' }}</h2>
+              <h2 class="current-cat-name">{{ selectedCategory?.name || '全部商品' }}</h2>
               <span class="product-count">共 {{ products.length }} 件商品</span>
-            </div>
-            <div class="search-box">
-              <el-input
-                v-model="keyword"
-                class="search-input"
-                placeholder="搜索商品名，输入后自动搜索"
-                clearable
-                :prefix-icon="Search"
-                @keyup.enter="applyNow"
-                @clear="applyNow"
-              />
             </div>
           </div>
 
@@ -54,6 +43,18 @@
                   <span v-if="sortBy === opt.value" class="sort-arrow">{{ sortOrder === 'asc' ? '↑' : '↓' }}</span>
                 </button>
               </div>
+            </div>
+
+            <div class="search-box">
+              <el-input
+                v-model="keyword"
+                class="search-input"
+                placeholder="搜索商品名，输入后自动搜索"
+                clearable
+                :prefix-icon="Search"
+                @keyup.enter="applyNow"
+                @clear="applyNow"
+              />
             </div>
 
             <div class="price-filter" role="group" aria-label="价格区间">
@@ -92,24 +93,20 @@
             @click="$router.push(`/product/${item.id}`)"
           >
             <div class="item-img">
-              <el-image :src="item.coverUrl" fit="cover" style="width:100%;height:100%">
-                <template #placeholder>
-                  <div class="mock-image" style="height:100%"><el-icon><Picture /></el-icon></div>
-                </template>
-              </el-image>
+              <ProductImage :src="item.coverUrl" :alt="item.name" loading="lazy" class="item-cover" />
               <div v-if="item.status === 2" class="sold-out-mask">已售空</div>
-              <div v-if="item.promotionName" class="promotion-badge">{{ item.promotionName }}</div>
+              <div v-if="item.promotionName" class="promotion-badge" :title="item.promotionName">{{ item.promotionName }}</div>
             </div>
             <div class="item-info">
-              <h3 class="item-name">{{ item.name }}</h3>
+              <h3 class="item-name" :title="item.name">{{ item.name }}</h3>
               <div class="item-sales">销量: {{ item.sales || 0 }}件</div>
               <div class="item-footer">
                 <div class="price-wrapper">
-                  <p class="item-price">¥{{ item.discountedPrice || item.price }}</p>
-                  <p v-if="item.promotionName && item.discountedPrice" class="original-price-small">¥{{ item.price }}</p>
+                  <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
+                  <p v-if="isPriceReduced(item.discountedPrice, item.price)" class="original-price-small">¥{{ item.price }}</p>
                 </div>
-                <el-button 
-                  type="primary" :icon="ShoppingCart" circle size="small"
+                <el-button
+                  type="primary" :icon="ShoppingCart" circle size="small" aria-label="加入购物车"
                   :disabled="item.status === 2"
                   @click.stop="addToCart(item)"
                 />
@@ -135,14 +132,13 @@
       <div v-loading="specLoading">
         <template v-if="specProduct">
           <div class="spec-product-header">
-            <el-image :src="specProduct.coverUrl" fit="cover" class="spec-cover">
-              <template #error>
-                <div class="spec-cover placeholder">暂无图片</div>
-              </template>
-            </el-image>
+            <ProductImage :src="specProduct.coverUrl" :alt="specProduct.name" class="spec-cover" compact />
             <div class="spec-product-info">
               <div class="spec-product-name">{{ specProduct.name }}</div>
-              <div class="spec-product-price">¥{{ specProduct.price }}</div>
+              <div class="spec-product-price">
+                <span>¥{{ specProduct.discountedPrice ?? specProduct.price }}</span>
+                <del v-if="isPriceReduced(specProduct.discountedPrice, specProduct.price)" class="original-price-small">¥{{ specProduct.price }}</del>
+              </div>
             </div>
           </div>
 
@@ -172,7 +168,7 @@
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import LoadNotice from '@/components/LoadNotice.vue'
-import { Picture, ShoppingCart, Search } from '@element-plus/icons-vue'
+import { ShoppingCart, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { productApi } from '@/api/product'
 import { categoryApi } from '@/api/category'
@@ -180,12 +176,16 @@ import { cartApi } from '@/api/cart'
 import { useUserStore } from '@/stores/user'
 import { useRoute, useRouter } from 'vue-router'
 import SpecSelector from '@/components/SpecSelector.vue'
+import ProductImage from '@/components/ProductImage.vue'
+import { isPriceReduced } from '@/utils/price'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const loading = ref(false)
+const ALL_CATEGORY = { id: 'all', name: '全部商品' }
 const categories = ref([])
+const categoryOptions = computed(() => [ALL_CATEGORY, ...categories.value])
 const categoryError = ref(null)
 const categoriesLoading = ref(true)
 const selectedCategory = ref(null)
@@ -220,11 +220,14 @@ const loadCategories = async () => {
   try {
     const res = await categoryApi.getList()
     categories.value = res.data || []
-    if (categories.value.length > 0) {
-      // Check for category ID in query param
-      const queryId = route.query.id
+    const queryId = route.query.id
+    if (queryId === ALL_CATEGORY.id) {
+      selectedCategory.value = ALL_CATEGORY
+    } else if (queryId !== undefined && queryId !== '') {
       const target = categories.value.find(c => String(c.id) === String(queryId))
-      selectedCategory.value = target || categories.value[0]
+      selectedCategory.value = target || ALL_CATEGORY
+    } else {
+      selectedCategory.value = ALL_CATEGORY
     }
   } catch (error) {
     categoryError.value = error.response?.status || -1
@@ -252,7 +255,9 @@ const loadProducts = async () => {
     const params = {
       current: 1,
       size: 100, // Fetch more for simpler view
-      categoryId: selectedCategory.value.id
+    }
+    if (selectedCategory.value.id !== ALL_CATEGORY.id) {
+      params.categoryId = selectedCategory.value.id
     }
     if (keyword.value.trim()) params.keyword = keyword.value.trim()
     const min = normalizePrice(minPrice.value)
@@ -406,12 +411,17 @@ const toggleSort = (field) => {
   loadProducts()
 }
 
+const selectCategory = (category) => {
+  if (selectedCategory.value?.id === category.id) return
+  selectedCategory.value = category
+}
+
 watch(selectedCategory, (newCategory) => {
   if (newCategory) {
-    // 更新路由参数，保持当前分类
+    // 更新路由参数，保持当前分类（全部商品不带 id）
     router.push({
       path: '/category',
-      query: { id: newCategory.id }
+      query: newCategory.id === ALL_CATEGORY.id ? {} : { id: newCategory.id }
     })
     loadProducts()
   }
@@ -488,17 +498,33 @@ onBeforeUnmount(() => {
 /* Main Content area */
 .content-area {
   flex: 1;
-  padding: 30px;
+  padding: 16px 30px 30px;
   overflow-y: auto;
 }
 
 .content-header {
+  --sticky-gap: 24px;
+  position: sticky;
+  top: -16px;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  margin-bottom: 24px;
-  padding-bottom: 18px;
+  margin: 0 0 var(--sticky-gap);
+  padding: 14px 0 18px;
   border-bottom: 1px solid var(--border-color-lighter);
+  background: var(--bg-white, #fff);
+}
+
+.content-header::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--sticky-gap);
+  background: var(--bg-white, #fff);
+  pointer-events: none;
 }
 
 .header-row {
@@ -509,7 +535,7 @@ onBeforeUnmount(() => {
 }
 
 .header-main {
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 
 .title-group {
@@ -537,8 +563,8 @@ onBeforeUnmount(() => {
 .search-box {
   display: flex;
   align-items: center;
-  flex: 0 1 320px;
-  min-width: 220px;
+  width: 100%;
+  min-width: 0;
 }
 
 .search-input :deep(.el-input__wrapper) {
@@ -567,7 +593,19 @@ onBeforeUnmount(() => {
 }
 
 .header-filters {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+}
+
+.sort-group {
+  justify-self: start;
+}
+
+.price-filter {
+  justify-self: end;
+  justify-content: flex-end;
 }
 
 .filter-caption {
@@ -696,7 +734,7 @@ onBeforeUnmount(() => {
 /* Product Grid */
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -720,6 +758,8 @@ onBeforeUnmount(() => {
   position: relative;
 }
 
+.item-cover { width: 100%; height: 100%; }
+
 .sold-out-mask {
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
@@ -733,6 +773,11 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 8px;
   left: 8px;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: linear-gradient(135deg, #ff6b6b 0%, #ff8e53 100%);
   color: #fff;
   padding: 4px 12px;
@@ -769,12 +814,15 @@ onBeforeUnmount(() => {
 
 .item-footer {
   display: flex;
+  min-height: 40px;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
 }
 
 .price-wrapper {
   display: flex;
+  align-self: flex-start;
   flex-direction: column;
   gap: 2px;
 }
@@ -819,20 +867,13 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-.spec-cover.placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #c0c4cc;
-  height: 64px;
-}
-
 .spec-product-info {
   flex: 1;
   min-width: 0;
 }
 
 .spec-product-name {
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);
@@ -840,6 +881,10 @@ onBeforeUnmount(() => {
 }
 
 .spec-product-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
   font-size: 16px;
   color: var(--danger-color);
   font-weight: 700;
@@ -851,8 +896,25 @@ onBeforeUnmount(() => {
   margin-top: 16px;
 }
 
+@media (max-width: 1280px) and (min-width: 901px) {
+  .header-filters {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "search search"
+      "sort price";
+    row-gap: 12px;
+  }
+  .sort-group { grid-area: sort; }
+  .price-filter { grid-area: price; }
+  .search-box {
+    grid-area: search;
+    max-width: 420px;
+    justify-self: center;
+  }
+}
+
 @media (max-width: 900px) {
-  .category-page { height: auto; min-height: 0; background: transparent; box-shadow: none; }
+  .category-page { height: auto; min-height: 0; overflow: visible; background: transparent; box-shadow: none; }
   .category-layout { display: block; }
   .sidebar { width: auto; height: auto; overflow-x: auto; scrollbar-width: none; border: none; }
   .category-list { display: flex; gap: 8px; padding: 0 0 12px; }
@@ -860,13 +922,17 @@ onBeforeUnmount(() => {
   .cat-item.active { background: var(--ai-blue); color: white; }
   .content-area { padding: 0; overflow: visible; }
   .content-header {
+    --sticky-gap: 12px;
+    top: calc(var(--nav-height, 64px) + var(--notice-height, 28px));
+    z-index: 30;
     gap: 10px;
-    margin-bottom: 12px;
+    margin: 0 0 var(--sticky-gap);
     padding: 12px;
     background: white;
     border: 0;
     border-radius: 12px;
   }
+  .content-header::after { background: var(--bg-base); }
   .header-main {
     flex-direction: column;
     align-items: stretch;
@@ -877,8 +943,9 @@ onBeforeUnmount(() => {
     align-items: center;
   }
   .current-cat-name { font-size: 16px; }
-  .search-box { flex: 1 1 auto; min-width: 0; }
+  .search-box { order: -1; flex: 1 1 auto; width: 100%; }
   .header-filters {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 10px;

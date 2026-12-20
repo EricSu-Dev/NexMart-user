@@ -14,7 +14,9 @@
       <div class="header-content">
         <div class="title-box">
           <h1 class="title">积分商城</h1>
-          <p class="subtitle">小积分兑出大惊喜</p>
+          <RouterLink :to="{ name: 'AIAssistant' }" class="ai-action points-ai-link">
+            <el-icon class="ai-decor"><MagicStick /></el-icon>问 AI 积分怎么用
+          </RouterLink>
         </div>
         
         <!-- My Points Highlight -->
@@ -140,7 +142,7 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { Coin, ShoppingBag, CircleCheckFilled } from '@element-plus/icons-vue'
+import { Coin, ShoppingBag, CircleCheckFilled, MagicStick } from '@element-plus/icons-vue'
 import { pointsApi } from '@/api/points'
 import { ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
@@ -262,10 +264,7 @@ onMounted(() => {
   -webkit-text-fill-color: transparent;
 }
 
-.subtitle {
-  color: #94a3b8;
-  font-size: 15px;
-}
+.points-ai-link { margin-top: 4px; }
 
 .my-points-card {
   text-align: right;

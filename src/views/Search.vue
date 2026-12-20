@@ -131,24 +131,20 @@
                 @click="goDetail(item.id)"
               >
                 <div class="item-img">
-                  <el-image :src="item.coverUrl" fit="cover" style="width:100%;height:100%">
-                    <template #placeholder>
-                      <div class="mock-image"><el-icon><Picture /></el-icon></div>
-                    </template>
-                  </el-image>
+                  <ProductImage :src="item.coverUrl" :alt="item.name" loading="lazy" class="item-cover" />
                   <div v-if="item.status === 2" class="sold-out-mask">已售空</div>
-                  <div v-if="item.promotionName" class="promotion-badge">{{ item.promotionName }}</div>
+                  <div v-if="item.promotionName" class="promotion-badge" :title="item.promotionName">{{ item.promotionName }}</div>
                 </div>
                 <div class="item-info">
-                  <h3 class="item-name">{{ item.name }}</h3>
+                  <h3 class="item-name" :title="item.name">{{ item.name }}</h3>
                   <div class="item-sales">销量: {{ item.sales || 0 }}件</div>
                   <div class="item-footer">
                     <div class="price-wrapper">
-                      <p class="item-price">¥{{ item.discountedPrice || item.price }}</p>
-                      <p v-if="item.promotionName && item.discountedPrice" class="original-price-small">¥{{ item.price }}</p>
+                      <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
+                      <p v-if="isPriceReduced(item.discountedPrice, item.price)" class="original-price-small">¥{{ item.price }}</p>
                     </div>
-                    <el-button 
-                      type="primary" :icon="ShoppingCart" circle size="small"
+                    <el-button
+                      type="primary" :icon="ShoppingCart" circle size="small" aria-label="加入购物车"
                       :disabled="item.status === 2"
                       @click.stop="addToCart(item)"
                     />
@@ -173,24 +169,20 @@
                     @click="goDetail(item.id)"
                   >
                     <div class="item-img">
-                      <el-image :src="item.coverUrl" fit="cover" style="width:100%;height:100%">
-                        <template #placeholder>
-                          <div class="mock-image"><el-icon><Picture /></el-icon></div>
-                        </template>
-                      </el-image>
+                      <ProductImage :src="item.coverUrl" :alt="item.name" loading="lazy" class="item-cover" />
                       <div v-if="item.status === 2" class="sold-out-mask">已售空</div>
-                      <div v-if="item.promotionName" class="promotion-badge">{{ item.promotionName }}</div>
+                      <div v-if="item.promotionName" class="promotion-badge" :title="item.promotionName">{{ item.promotionName }}</div>
                     </div>
                     <div class="item-info">
-                      <h3 class="item-name">{{ item.name }}</h3>
+                      <h3 class="item-name" :title="item.name">{{ item.name }}</h3>
                       <div class="item-sales">销量: {{ item.sales || 0 }}件</div>
                       <div class="item-footer">
                         <div class="price-wrapper">
-                          <p class="item-price">¥{{ item.discountedPrice || item.price }}</p>
-                          <p v-if="item.promotionName && item.discountedPrice" class="original-price-small">¥{{ item.price }}</p>
+                          <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
+                          <p v-if="isPriceReduced(item.discountedPrice, item.price)" class="original-price-small">¥{{ item.price }}</p>
                         </div>
-                        <el-button 
-                          type="primary" :icon="ShoppingCart" circle size="small"
+                        <el-button
+                          type="primary" :icon="ShoppingCart" circle size="small" aria-label="加入购物车"
                           :disabled="item.status === 2"
                           @click.stop="addToCart(item)"
                         />
@@ -233,14 +225,13 @@
       <div v-loading="specLoading">
         <template v-if="specProduct">
           <div class="spec-product-header">
-            <el-image :src="specProduct.coverUrl" fit="cover" class="spec-cover">
-              <template #error>
-                <div class="spec-cover placeholder">暂无图片</div>
-              </template>
-            </el-image>
+            <ProductImage :src="specProduct.coverUrl" :alt="specProduct.name" class="spec-cover" compact />
             <div class="spec-product-info">
               <div class="spec-product-name">{{ specProduct.name }}</div>
-              <div class="spec-product-price">¥{{ specProduct.price }}</div>
+              <div class="spec-product-price">
+                <span>¥{{ specProduct.discountedPrice ?? specProduct.price }}</span>
+                <del v-if="isPriceReduced(specProduct.discountedPrice, specProduct.price)" class="original-price-small">¥{{ specProduct.price }}</del>
+              </div>
             </div>
           </div>
 
@@ -270,7 +261,7 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Picture, ShoppingCart, Loading as LoadingIcon, Search } from '@element-plus/icons-vue'
+import { ShoppingCart, Loading as LoadingIcon, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
 import { productApi } from '@/api/product'
@@ -278,6 +269,8 @@ import { categoryApi } from '@/api/category'
 import { cartApi } from '@/api/cart'
 import { useUserStore } from '@/stores/user'
 import SpecSelector from '@/components/SpecSelector.vue'
+import ProductImage from '@/components/ProductImage.vue'
+import { isPriceReduced } from '@/utils/price'
 import AiSearchEntry from '@/components/AiSearchEntry.vue'
 
 const route = useRoute()
@@ -792,7 +785,7 @@ onMounted(() => {
 
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
   max-width: 1200px;
   margin: 0 auto;
@@ -818,13 +811,7 @@ onMounted(() => {
   position: relative;
 }
 
-.mock-image {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #c0c4cc;
-}
+.item-cover { width: 100%; height: 100%; }
 
 .sold-out-mask {
   position: absolute;
@@ -844,6 +831,11 @@ onMounted(() => {
   position: absolute;
   top: 8px;
   left: 8px;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: linear-gradient(135deg, #ff6b6b 0%, #ff8e53 100%);
   color: #fff;
   padding: 4px 12px;
@@ -879,12 +871,15 @@ onMounted(() => {
 
 .item-footer {
   display: flex;
+  min-height: 40px;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
 }
 
 .price-wrapper {
   display: flex;
+  align-self: flex-start;
   flex-direction: column;
   gap: 2px;
 }
@@ -979,20 +974,13 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
-.spec-cover.placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #c0c4cc;
-  height: 64px;
-}
-
 .spec-product-info {
   flex: 1;
   min-width: 0;
 }
 
 .spec-product-name {
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 600;
   color: var(--text-primary);
@@ -1000,6 +988,10 @@ onMounted(() => {
 }
 
 .spec-product-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
   font-size: 16px;
   color: var(--danger-color);
   font-weight: 700;

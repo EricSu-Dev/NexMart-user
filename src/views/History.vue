@@ -98,8 +98,8 @@
             <div class="product-info">
               <p class="product-name">{{ item.name }}</p>
               <div class="price-wrapper">
-                <p class="product-price">¥{{ item.discountedPrice || item.price }}</p>
-                <p v-if="item.promotionName && item.discountedPrice" class="original-price-small">¥{{ item.price }}</p>
+                <p class="product-price">¥{{ item.discountedPrice ?? item.price }}</p>
+                <p v-if="isPriceReduced(item.discountedPrice, item.price)" class="original-price-small">¥{{ item.price }}</p>
               </div>
               <p class="view-time">最后浏览: {{ formatDate(item.viewedAt) }}</p>
             </div>
@@ -122,6 +122,7 @@
 </template>
 
 <script setup>
+import { isPriceReduced } from '@/utils/price'
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

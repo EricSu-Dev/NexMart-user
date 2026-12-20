@@ -73,11 +73,9 @@
                       <div class="card-name">{{ msg.productCard.name }}</div>
                       <div v-if="msg.productCard.promotionName" class="promotion-tag">{{ msg.productCard.promotionName }}</div>
                       <div class="price-container">
-                        <div v-if="msg.productCard.discountedPrice" class="discounted-price">
-                          ¥{{ msg.productCard.discountedPrice }}
-                        </div>
+                        <div class="discounted-price">¥{{ msg.productCard.discountedPrice ?? msg.productCard.price }}</div>
                         <div class="price-row">
-                          <span class="original-price">¥{{ msg.productCard.price }}</span>
+                          <del v-if="isPriceReduced(msg.productCard.discountedPrice, msg.productCard.price)" class="original-price">¥{{ msg.productCard.price }}</del>
                           <span v-if="msg.productCard.sales" class="sales">已售{{ msg.productCard.sales }}件</span>
                         </div>
                       </div>
@@ -282,12 +280,12 @@
               </el-tag>
               <p class="product-name">{{ item.name }}</p>
               <div class="product-price-container">
-                <template v-if="item.discountedPrice && item.discountedPrice !== item.price">
+                <template v-if="isPriceReduced(item.discountedPrice, item.price)">
                   <span class="discounted-price">¥{{ item.discountedPrice }}</span>
                   <span class="original-price">¥{{ item.price }}</span>
                 </template>
                 <template v-else>
-                  <span class="product-price">¥{{ item.price }}</span>
+                  <span class="product-price">¥{{ item.discountedPrice ?? item.price }}</span>
                 </template>
               </div>
             </div>
@@ -401,6 +399,7 @@
 </template>
 
 <script setup>
+import { isPriceReduced } from '@/utils/price'
 import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'

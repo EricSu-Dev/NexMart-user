@@ -73,11 +73,12 @@
             </div>
             <div class="item-price">
               <div class="price-container">
-                <span class="unit-price">¥{{ item.price }}</span>
+                <span class="unit-price">¥{{ item.seckillPrice ?? item.promotionalPrice ?? item.price }}</span>
+                <del v-if="isPriceReduced(item.seckillPrice ?? item.promotionalPrice, item.price)" class="original-price">¥{{ item.price }}</del>
               </div>
               <span class="qty">× {{ item.quantity }}</span>
               <div class="subtotal-container">
-                <template v-if="item.finalAmount && item.finalAmount !== item.originalAmount">
+                <template v-if="isPriceReduced(item.finalAmount, item.originalAmount)">
                   <span v-if="Number(item.couponDiscount || 0) > 0" class="item-discount-hint">
                     <el-icon class="icon-ticket"><Ticket /></el-icon>
                     商品券优惠 -¥{{ Number(item.couponDiscount || 0).toFixed(2) }}
@@ -88,7 +89,7 @@
                   </div>
                 </template>
                 <template v-else>
-                  <span class="subtotal">¥{{ item.finalAmount || item.originalAmount }}</span>
+                  <span class="subtotal">¥{{ item.finalAmount ?? item.originalAmount }}</span>
                 </template>
               </div>
               <!-- 商品评价按钮 -->
@@ -246,6 +247,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, ElDialog, ElInput, ElUpload, ElButton, ElForm, ElFormItem } from 'element-plus'
 import { Picture } from '@element-plus/icons-vue'
 import { orderApi } from '@/api/order'
+import { isPriceReduced } from '@/utils/price'
 import { paymentApi } from '@/api/payment'
 import { useUserStore } from '@/stores/user'
 
@@ -330,7 +332,7 @@ const loadOrder = async () => {
         const promotionalPrice = i.promotionalPrice ?? i.actualPrice ?? i.discountedPrice ?? null
         
         // 2. 计算实付总额（核心修复：如果 finalAmount 缺失，使用单价 * 数量兜底，并增加 NaN 防护）
-        const calcFinalAmount = i.finalAmount ?? (Number(promotionalPrice || i.price || 0) * (i.quantity || 0))
+        const calcFinalAmount = i.finalAmount ?? (Number(i.seckillPrice ?? promotionalPrice ?? i.price ?? 0) * (i.quantity || 0))
         const finalAmount = !isNaN(calcFinalAmount) ? Number(calcFinalAmount).toFixed(2) : (i.originalAmount || '0.00')
 
         // 3. 计算原价总额

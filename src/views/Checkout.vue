@@ -48,12 +48,11 @@
               @coupon-center-return="refreshCouponsAfterClaim" />
           </div>
           <div v-for="item in orderItems" :key="item.id" class="order-item">
-            <el-image :src="item.coverUrl" fit="cover"
-              style="width:64px;height:64px;border-radius:6px;flex-shrink:0" />
+            <ProductImage :src="item.coverUrl" :alt="item.productName" class="checkout-item-image" compact />
             <div class="item-info">
               <div class="name-row">
                 <p class="item-name">{{ item.productName }}</p>
-                <el-tag v-if="item.promotionName" type="danger" size="small" effect="light" class="promotion-tag">
+                <el-tag v-if="item.promotionName" type="danger" size="small" effect="light" class="promotion-tag" :title="item.promotionName">
                   {{ item.promotionName }}
                 </el-tag>
                 <el-tag v-if="item.seckillName" type="warning" size="small" effect="dark" class="seckill-tag">
@@ -62,19 +61,8 @@
               </div>
               <p class="item-meta" v-if="item.specName">规格：{{ item.specName }}</p>
               <p class="item-meta">
-                <!-- 只要有活动名称或优惠价，就尝试显示折后单价 -->
-                <template v-if="item.seckillPrice">
-                  <span class="discounted-price">¥{{ item.seckillPrice }}</span>
-                  <span class="original-price">¥{{ item.price }}</span>
-                </template>
-                <template v-else-if="item.promotionalPrice && Number(item.promotionalPrice) < Number(item.price)">
-                  <span class="discounted-price">¥{{ item.promotionalPrice }}</span>
-                  <span class="original-price">¥{{ item.price }}</span>
-                </template>
-                <template v-else-if="item.promotionalPrice">
-                  ¥{{ item.promotionalPrice }}
-                </template>
-                <template v-else>¥{{ item.price }}</template>
+                <span :class="{ 'discounted-price': isPriceReduced(item.unitPrice, item.price) }">¥{{ item.unitPrice }}</span>
+                <del v-if="isPriceReduced(item.unitPrice, item.price)" class="original-price">¥{{ item.price }}</del>
                 × {{ item.quantity }}
               </p>
             </div>
@@ -97,7 +85,7 @@
                   <span class="label">商品原价:</span>
                   <span class="value">¥{{ item.originalAmount }}</span>
                 </div>
-                <div v-if="item.promotionName && item.promotionalPrice" class="price-detail-row promo">
+                <div v-if="isPriceReduced(item.promotionalPrice, item.price)" class="price-detail-row promo">
                   <span class="label">活动优惠:</span>
                   <span class="value">-¥{{ (Number(item.originalAmount) - Number(item.promotionalPrice * item.quantity)).toFixed(2) }}</span>
                 </div>
@@ -108,9 +96,7 @@
                 </div>
                 <div class="price-detail-row final">
                   <span class="label">实付金额:</span>
-                  <span class="value">¥{{ 
-                    (Number(item.finalAmount || (Number(item.promotionalPrice || item.price) * item.quantity)) - getProductCouponDiscount(item)).toFixed(2) 
-                  }}</span>
+                  <span class="value">¥{{ (Number(item.finalAmount) - getProductCouponDiscount(item)).toFixed(2) }}</span>
                 </div>
               </div>
             </div>
@@ -341,6 +327,8 @@ import { cartApi } from '@/api/cart'
 import { orderApi } from '@/api/order'
 import { addressApi } from '@/api/address'
 import CheckoutCouponAdvice from '@/components/CheckoutCouponAdvice.vue'
+import ProductImage from '@/components/ProductImage.vue'
+import { isPriceReduced } from '@/utils/price'
 import { couponApi } from '@/api/coupon'
 import { useUserStore } from '@/stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -442,14 +430,6 @@ const rules = {
   address: [{ required: true, message: '请输入收货地址', trigger: 'blur' }]
 }
 
-const totalPrice = computed(() =>
-  orderItems.value.reduce((sum, i) => sum + Number(i.discountedAmount || i.subtotal), 0).toFixed(2)
-)
-
-const originalTotalPrice = computed(() =>
-  orderItems.value.reduce((sum, i) => sum + Number(i.originalAmount), 0).toFixed(2)
-)
-
 const zeroAmountMessage = computed(() => {
   const preview = previewData.value
   if (!previewReady.value || previewLoading.value || preview.finalAmount == null || !Number.isFinite(Number(preview.finalAmount)) || Number(preview.finalAmount) > 0) return ''
@@ -522,6 +502,14 @@ const getProductCouponDiscount = (item) => {
 
 // 对应 template 也要改动传参
 
+function toOrderItem(item) {
+  const promotionalPrice = item.promotionalPrice ?? item.actualPrice ?? item.discountedPrice ?? null
+  const unitPrice = item.seckillPrice ?? promotionalPrice ?? item.price
+  const originalAmount = item.originalAmount ?? item.subtotal ?? (Number(item.price) * item.quantity).toFixed(2)
+  const finalAmount = item.finalAmount ?? item.totalDiscountAmount ?? item.discountedAmount ?? (Number(unitPrice) * item.quantity).toFixed(2)
+  return { ...item, promotionalPrice, unitPrice, originalAmount, finalAmount }
+}
+
 const loadItems = async () => {
   const ids = route.query.ids?.split(',').map(Number) || []
   cartItemIds.value = ids
@@ -534,17 +522,7 @@ const loadItems = async () => {
     // 如果是临时购物车项，直接使用传递过来的购物车项信息
     try {
       const cartItem = JSON.parse(decodeURIComponent(route.query.cartItem))
-      // 极致兼容：依次尝试新旧字段名，并确保 0 能被正确捕获
-      const promotionalPrice = cartItem.promotionalPrice ?? cartItem.actualPrice ?? cartItem.discountedPrice ?? null
-      const originalAmount = cartItem.originalAmount ?? cartItem.subtotal ?? (Number(cartItem.price) * cartItem.quantity).toFixed(2)
-      const finalAmount = cartItem.finalAmount ?? cartItem.totalDiscountAmount ?? ((promotionalPrice || cartItem.price) * cartItem.quantity).toFixed(2)
-
-      orderItems.value = [{
-        ...cartItem,
-        promotionalPrice,
-        originalAmount,
-        finalAmount
-      }]
+      orderItems.value = [toOrderItem(cartItem)]
     } catch (e) {
       console.error('解析购物车项信息失败:', e)
       orderItems.value = []
@@ -555,20 +533,7 @@ const loadItems = async () => {
       const res = await cartApi.getList()
       orderItems.value = (res.data || [])
         .filter(i => ids.includes(i.id))
-        .map(i => {
-          // 极致兼容：依次尝试新的项字段名、旧的项字段名、以及通用的单价字段名
-          // 用 ?? 确保 0 也能被正确捕获，而不是变成 null
-          const promotionalPrice = i.promotionalPrice ?? i.actualPrice ?? i.discountedPrice ?? null
-          const originalAmount = i.originalAmount ?? i.subtotal ?? (Number(i.price) * i.quantity).toFixed(2)
-          const finalAmount = i.finalAmount ?? i.totalDiscountAmount ?? ((promotionalPrice || i.price) * i.quantity).toFixed(2)
-          
-          return { 
-            ...i, 
-            promotionalPrice,
-            originalAmount,
-            finalAmount
-          }
-        })
+        .map(toOrderItem)
     } catch (error) {
       console.error('加载购物车列表失败:', error)
       orderItems.value = []
@@ -971,7 +936,8 @@ onBeforeUnmount(async () => {
 
 .order-item { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #f5f5f5; }
 .order-item:last-child { border-bottom: none; }
-.item-info { flex: 1; }
+.checkout-item-image { width: 64px; height: 64px; border-radius: 6px; flex-shrink: 0; }
+.item-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .name-row {
   display: flex;
@@ -981,8 +947,11 @@ onBeforeUnmount(async () => {
   margin-bottom: 4px;
 }
 
-.promotion-tag {
-  flex-shrink: 0;
+.promotion-tag { max-width: 100%; }
+.promotion-tag :deep(.el-tag__content) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .item-name { font-size: 14px; color: #303133; margin: 0; font-weight: 500; }
@@ -1331,6 +1300,24 @@ onBeforeUnmount(async () => {
 .none-item.active .none-icon,
 .none-item.active .none-text {
   color: #6c5ce7;
+}
+
+@media (min-width: 1500px) {
+  .container { max-width: 1320px; }
+  .checkout-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+  .checkout-layout > :not(.submit-section) { grid-column: 1; min-width: 0; }
+  .submit-section {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    position: sticky;
+    top: calc(var(--nav-height) + 42px);
+  }
+  .submit-btn { width: 100%; }
+  .item-coupon-column:empty { display: none; }
 }
 
 @media (max-width: 900px) {

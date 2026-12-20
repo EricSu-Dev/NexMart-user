@@ -24,9 +24,10 @@
                 <el-checkbox v-model="item.checked" :disabled="item.specMissing === true" />
               </div>
               <div class="col-info">
-                <el-image
+                <ProductImage
                   :src="item.coverUrl"
-                  fit="cover"
+                  :alt="item.productName"
+                  compact
                   class="item-img"
                   @click="$router.push(`/product/${item.productId}`)"
                 />
@@ -35,7 +36,7 @@
                     <p class="item-name" @click="$router.push(`/product/${item.productId}`)">
                       {{ item.productName }}
                     </p>
-                    <el-tag v-if="item.promotionName" type="danger" size="small" effect="light" class="promotion-tag">
+                    <el-tag v-if="item.promotionName" type="danger" size="small" effect="light" class="promotion-tag" :title="item.promotionName">
                       {{ item.promotionName }}
                     </el-tag>
                   </div>
@@ -47,11 +48,11 @@
                 </div>
               </div>
               <div class="col-price">
-                <template v-if="item.promotionName && item.discountedPrice">
+                <template v-if="isPriceReduced(item.discountedPrice, item.price)">
                   <p class="discounted-price">¥{{ item.discountedPrice }}</p>
-                  <p class="original-price">¥{{ item.price }}</p>
+                  <del class="original-price">¥{{ item.price }}</del>
                 </template>
-                <template v-else>¥{{ item.price }}</template>
+                <template v-else>¥{{ item.discountedPrice ?? item.price }}</template>
               </div>
               <div class="col-qty">
                 <el-input-number
@@ -64,11 +65,11 @@
                 />
               </div>
               <div class="col-subtotal">
-                <template v-if="item.promotionName && item.discountedAmount">
-                  <p class="discounted-subtotal">¥{{ item.discountedAmount }}</p>
-                  <p class="original-subtotal">¥{{ item.subtotal }}</p>
+                <template v-if="isPriceReduced(effectiveSubtotal(item), item.subtotal)">
+                  <p class="discounted-subtotal">¥{{ effectiveSubtotal(item) }}</p>
+                  <del class="original-subtotal">¥{{ item.subtotal }}</del>
                 </template>
-                <template v-else>¥{{ item.subtotal }}</template>
+                <template v-else>¥{{ effectiveSubtotal(item) }}</template>
               </div>
               <div class="col-action">
                 <el-button
@@ -95,7 +96,7 @@
                 <span class="label">合计:</span>
                 <div class="price-container">
                 <span class="total-price">¥{{ totalPrice }}</span>
-                <span v-if="totalPrice !== originalTotalPrice" class="original-total-price">¥{{ originalTotalPrice }}</span>
+                <span v-if="isPriceReduced(totalPrice, originalTotalPrice)" class="original-total-price">¥{{ originalTotalPrice }}</span>
               </div>
               </div>
               <el-button
@@ -124,12 +125,12 @@
             :to="{ name: 'ProductDetail', params: { id: item.id } }"
             class="recommendation-card"
           >
-            <el-image :src="item.coverUrl" fit="cover" class="recommendation-image" lazy />
+            <ProductImage :src="item.coverUrl" :alt="item.name" class="recommendation-image" loading="lazy" />
             <div class="recommendation-content">
               <h3>{{ item.name }}</h3>
               <div class="recommendation-prices">
                 <span>¥{{ item.discountedPrice ?? item.price }}</span>
-                <del v-if="item.discountedPrice != null && Number(item.discountedPrice) < Number(item.price)">
+                <del v-if="isPriceReduced(item.discountedPrice, item.price)">
                   ¥{{ item.price }}
                 </del>
               </div>
@@ -148,6 +149,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete } from '@element-plus/icons-vue'
 import { cartApi } from '@/api/cart'
 import { homeApi } from '@/api/home'
+import ProductImage from '@/components/ProductImage.vue'
+import { isPriceReduced } from '@/utils/price'
 import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
@@ -184,8 +187,14 @@ const checkAll = computed(() =>
   selectableItems.value.length > 0 && selectableItems.value.every(item => item.checked)
 )
 
+function effectiveSubtotal(item) {
+  return item.discountedAmount ?? (item.discountedPrice == null
+    ? item.subtotal
+    : (Number(item.discountedPrice) * item.quantity).toFixed(2))
+}
+
 const totalPrice = computed(() =>
-  checkedItems.value.reduce((sum, i) => sum + Number(i.discountedAmount || i.subtotal), 0).toFixed(2)
+  checkedItems.value.reduce((sum, item) => sum + Number(effectiveSubtotal(item)), 0).toFixed(2)
 )
 
 const originalTotalPrice = computed(() =>
@@ -235,7 +244,7 @@ const updateQuantity = async (item, val) => {
     // 1. 更新原始小计 (始终使用原价)
     item.subtotal = (Number(item.price) * val).toFixed(2)
     // 2. 更新折后小计 (如果存在活动价)
-    if (item.discountedPrice) {
+    if (item.discountedPrice != null) {
       item.discountedAmount = (Number(item.discountedPrice) * val).toFixed(2)
     }
     userStore.loadCartCount()
@@ -343,7 +352,7 @@ watch([() => userStore.token, () => userStore.userInfo?.id], async ([token, user
 
 /* Common Column Widths */
 .col-check { width: 80px; }
-.col-info { flex: 1; display: flex; align-items: center; gap: 16px; }
+.col-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; }
 .col-price { width: 120px; text-align: center; }
 .col-qty { width: 160px; text-align: center; }
 .col-subtotal { width: 120px; text-align: center; }
@@ -374,6 +383,7 @@ watch([() => userStore.token, () => userStore.userInfo?.id], async ([token, user
 }
 
 .item-img {
+  flex-shrink: 0;
   width: 100px;
   height: 100px;
   border-radius: 8px;
@@ -381,6 +391,8 @@ watch([() => userStore.token, () => userStore.userInfo?.id], async ([token, user
 }
 
 .item-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -393,8 +405,11 @@ watch([() => userStore.token, () => userStore.userInfo?.id], async ([token, user
   flex-wrap: wrap;
 }
 
-.promotion-tag {
-  flex-shrink: 0;
+.promotion-tag { max-width: 100%; }
+.promotion-tag :deep(.el-tag__content) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .item-name {

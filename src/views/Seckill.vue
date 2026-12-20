@@ -108,7 +108,7 @@
               :class="['product-card', { 'card-sold-out': isProductSoldOut(item), 'card-purchased': item.purchased }]"
             >
               <div class="product-img">
-                <div class="discount-tag" v-if="item.originalPrice && item.seckillPrice < item.originalPrice">
+                <div class="discount-tag" v-if="isPriceReduced(item.seckillPrice, item.originalPrice)">
                   {{ formatDiscount(item.seckillPrice / item.originalPrice) }}折
                 </div>
                 <el-image :src="item.productImage" fit="cover" style="width:100%;height:100%;">
@@ -121,7 +121,7 @@
                 <h4 class="product-name" :title="item.productName">{{ item.productName }}</h4>
                 <div class="price-row">
                   <span class="seckill-price">{{ item.seckillPrice }}</span>
-                  <span class="original-price" v-if="item.originalPrice">¥{{ item.originalPrice }}</span>
+                  <span class="original-price" v-if="isPriceReduced(item.seckillPrice, item.originalPrice)">¥{{ item.originalPrice }}</span>
                   <div class="stock-display">
                     <span class="stock-text stock-available" v-if="item.seckillStock > 0">仅剩 {{ item.seckillStock }} 件</span>
                     <span class="stock-text stock-empty" v-else>已抢光</span>
@@ -298,6 +298,7 @@
 </template>
 
 <script setup>
+import { isPriceReduced } from '@/utils/price'
 import { ref, computed, onMounted, onBeforeUnmount, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { Goods, Ticket, Location, Plus, Picture, Warning } from '@element-plus/icons-vue'

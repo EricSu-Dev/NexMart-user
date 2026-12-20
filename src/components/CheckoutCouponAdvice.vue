@@ -1,6 +1,6 @@
 <template>
   <el-button class="ai-action" :disabled="disabled" title="对比已领和可领取的优惠券" @click="openComparison">
-    <el-icon><Tickets /></el-icon>帮我省钱
+    <el-icon><Tickets /></el-icon>用券建议
   </el-button>
 
   <el-dialog class="ai-dialog" v-model="visible" title="结算用券对比" width="min(680px, calc(100% - 32px))" append-to-body>

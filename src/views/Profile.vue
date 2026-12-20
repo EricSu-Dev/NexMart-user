@@ -149,6 +149,9 @@ const handleLogout = async () => {
 
 /* Header */
 .user-header {
+  position: sticky;
+  top: calc(var(--nav-height, 64px) + var(--notice-height, 28px));
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 24px;
