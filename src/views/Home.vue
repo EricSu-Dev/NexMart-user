@@ -31,9 +31,9 @@
     </div>
 
     <!-- 2. 快捷入口 + 轮播图 -->
-    <div class="hero-row" :class="{ 'is-single': !showCarousel }">
+    <div class="hero-row" :class="{ 'is-single': !showCarousel, 'is-auth-hero': showLoginPrompt }">
       <!-- 2.1 推荐功能卡片 -->
-      <div class="quick-navs">
+      <div v-if="!showLoginPrompt" class="quick-navs">
         <div class="nav-card coupon-card" @click="$router.push('/coupon/center')">
           <div class="icon-box">
             <el-icon :size="32"><Ticket /></el-icon>
@@ -66,8 +66,57 @@
       </div>
 
       <!-- 2.2 轮播图 -->
-      <div v-if="showCarousel" class="carousel-section">
-        <LoadNotice v-if="bannerError" subject="商城活动" :login-required="bannerError === 401" @retry="loadBanners" />
+      <div v-if="showCarousel" class="carousel-section" :class="{ 'is-auth': showLoginPrompt }">
+        <section v-if="showLoginPrompt" class="carousel-auth" aria-label="登录后查看商城活动">
+          <div class="auth-decor auth-decor-1" aria-hidden="true"></div>
+          <div class="auth-decor auth-decor-2" aria-hidden="true"></div>
+          <div class="auth-decor auth-decor-3" aria-hidden="true"></div>
+          <div class="auth-copy">
+            <span class="auth-eyebrow">
+              <el-icon><Lock /></el-icon>
+              登录后查看商城活动
+            </span>
+            <h2 class="auth-title">登录后，解锁你的专属商城活动</h2>
+            <p class="auth-desc">领券、秒杀、签到积分和专属推荐，登录后一站解锁。</p>
+            <div class="auth-perks">
+              <span><el-icon><Ticket /></el-icon>领券中心</span>
+              <span><el-icon><Timer /></el-icon>限时秒杀</span>
+              <span><el-icon><Calendar /></el-icon>签到积分</span>
+            </div>
+            <div class="auth-actions">
+              <el-button class="auth-login-btn" size="large" round @click="goLogin">
+                立即登录
+                <el-icon class="el-icon--right"><ArrowRight /></el-icon>
+              </el-button>
+              <button type="button" class="auth-browse-btn" @click="scrollToHotSales">先逛逛热销</button>
+            </div>
+          </div>
+          <div class="auth-visual" aria-hidden="true">
+            <div class="visual-ring" aria-hidden="true"></div>
+            <div class="auth-promo promo-coupon">
+              <span class="promo-icon"><el-icon :size="20"><Ticket /></el-icon></span>
+              <span class="promo-copy">
+                <small>领券中心</small>
+                <strong>大额优惠券</strong>
+              </span>
+            </div>
+            <div class="auth-promo promo-seckill">
+              <span class="promo-icon"><el-icon :size="20"><Timer /></el-icon></span>
+              <span class="promo-copy">
+                <small>限时秒杀</small>
+                <strong>爆款整点抢</strong>
+              </span>
+            </div>
+            <div class="auth-promo promo-points">
+              <span class="promo-icon"><el-icon :size="20"><Calendar /></el-icon></span>
+              <span class="promo-copy">
+                <small>每日签到</small>
+                <strong>积分换好礼</strong>
+              </span>
+            </div>
+          </div>
+        </section>
+        <LoadNotice v-else-if="bannerError" subject="商城活动" :login-required="bannerError === 401" @retry="loadBanners" />
         <el-skeleton v-else-if="bannerLoading" :rows="3" animated />
         <el-carousel v-else height="auto" trigger="click" arrow="always">
           <el-carousel-item v-for="banner in banners" :key="banner.id">
@@ -93,7 +142,7 @@
     </div>
 
     <!-- 4. 各类模块：热销商品 -->
-    <section v-if="hotSales.length > 0" class="product-block">
+    <section v-if="hotSales.length > 0" id="hot-sales" class="product-block">
       <h2 class="section-title">热销商品</h2>
       <div class="product-grid">
         <div class="item-card" v-for="item in hotSales" :key="item.id" @click="goToProductDetail(item)">
@@ -174,7 +223,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Search, Ticket, Timer, Calendar, Picture } from '@element-plus/icons-vue'
+import { Search, Ticket, Timer, Calendar, Picture, Lock, ArrowRight } from '@element-plus/icons-vue'
 import { productApi } from '@/api/product'
 import { bannerApi } from '@/api/banner'
 import LoadNotice from '@/components/LoadNotice.vue'
@@ -202,7 +251,24 @@ const banners = ref([])
 const bannerLoading = ref(true)
 const bannerError = ref(null)
 const failedBannerUrls = ref(new Set())
+const showLoginPrompt = computed(() => !bannerLoading.value && bannerError.value === 401)
 const showCarousel = computed(() => banners.value.length > 0 || bannerLoading.value || !!bannerError.value)
+
+const goLogin = () => {
+  router.push({ name: 'Login', query: { redirect: router.currentRoute.value.fullPath } })
+}
+
+const scrollToHotSales = () => {
+  const target = document.getElementById('hot-sales')
+  if (!target) return
+  const stickyBottom = Math.max(
+    document.querySelector('.search-section')?.getBoundingClientRect().bottom ?? 0,
+    document.querySelector('.warning-banner')?.getBoundingClientRect().bottom ?? 0,
+    document.querySelector('.navbar')?.getBoundingClientRect().bottom ?? 0
+  )
+  const top = target.getBoundingClientRect().top + window.scrollY - stickyBottom - 12
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+}
 
 const checkinDialogVisible = ref(false)
 const openCheckin = () => {
@@ -538,6 +604,352 @@ onUnmounted(() => {
   aspect-ratio: 8 / 3;
 }
 
+/* 未登录：整块 Hero 区（原左侧活动卡 + 右侧轮播位）由登录引导横幅占满 */
+.hero-row.is-auth-hero {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.hero-row.is-auth-hero .carousel-section.is-auth {
+  min-height: 336px;
+}
+
+.carousel-section.is-auth {
+  display: flex;
+  aspect-ratio: auto;
+  min-height: 336px;
+  background: #1f6fe5;
+}
+
+.hero-row.is-auth-hero .carousel-auth {
+  justify-content: space-between;
+  padding: 32px 48px;
+}
+
+.hero-row.is-auth-hero .auth-copy {
+  max-width: 540px;
+}
+
+.hero-row.is-auth-hero .auth-visual {
+  flex: 0 0 42%;
+  min-width: 360px;
+}
+
+.hero-row.is-auth-hero .visual-ring {
+  right: 34px;
+  width: 238px;
+  height: 238px;
+}
+
+.carousel-auth {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 336px;
+  padding: 32px 0 32px 40px;
+  box-sizing: border-box;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background:
+    radial-gradient(circle at 84% 18%, rgba(255, 255, 255, 0.18), transparent 36%),
+    radial-gradient(circle at 62% 100%, rgba(125, 211, 252, 0.28), transparent 45%),
+    linear-gradient(120deg, #1559c4 0%, #2f7df0 48%, #5aa5ff 100%);
+}
+
+.carousel-auth::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.42;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.55), transparent 62%);
+}
+
+.auth-decor {
+  position: absolute;
+  z-index: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.auth-decor-1 {
+  width: 280px;
+  height: 280px;
+  right: -80px;
+  top: -130px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.26), transparent 68%);
+}
+
+.auth-decor-2 {
+  width: 240px;
+  height: 240px;
+  left: 34%;
+  bottom: -150px;
+  background: radial-gradient(circle, rgba(125, 211, 252, 0.38), transparent 70%);
+}
+
+.auth-decor-3 {
+  width: 110px;
+  height: 110px;
+  right: 35%;
+  top: -42px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.auth-copy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 470px;
+  min-width: 0;
+}
+
+.auth-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  line-height: 1.4;
+  backdrop-filter: blur(8px);
+}
+
+.auth-title {
+  margin: 14px 0 10px;
+  color: #fff;
+  font-size: clamp(24px, 2.3vw, 30px);
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.5px;
+  text-wrap: balance;
+  text-shadow: 0 2px 12px rgba(15, 74, 160, 0.2);
+}
+
+.auth-desc {
+  margin: 0 0 16px;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.auth-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.auth-perks span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.11);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.auth-perks .el-icon {
+  font-size: 14px;
+}
+
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.auth-login-btn.el-button {
+  height: 42px;
+  padding: 0 22px;
+  border: none;
+  background: #fff;
+  color: #1f6fe5;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(11, 54, 125, 0.24);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.auth-login-btn.el-button:hover,
+.auth-login-btn.el-button:focus-visible {
+  background: #f4f9ff;
+  color: #165dcc;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(11, 54, 125, 0.3);
+}
+
+.auth-browse-btn {
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.auth-browse-btn:hover,
+.auth-browse-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.7);
+  outline: none;
+}
+
+.auth-login-btn.el-button:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 2px;
+}
+
+.auth-visual {
+  position: relative;
+  flex: 0 0 38%;
+  align-self: stretch;
+  min-width: 280px;
+  z-index: 1;
+}
+
+.visual-ring {
+  position: absolute;
+  top: 50%;
+  right: 22px;
+  width: 218px;
+  height: 218px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.07) 56%, rgba(255, 255, 255, 0.02) 72%);
+  box-shadow: inset 0 0 42px rgba(255, 255, 255, 0.08), 0 20px 50px rgba(11, 54, 125, 0.16);
+}
+
+.visual-ring::before {
+  content: '';
+  position: absolute;
+  inset: 22px;
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  border-radius: 50%;
+}
+
+.auth-promo {
+  --rotate: -4deg;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.95);
+  color: #1c3b63;
+  box-shadow: 0 14px 30px rgba(13, 58, 128, 0.22);
+  white-space: nowrap;
+  transform: rotate(var(--rotate));
+  animation: authFloat 5.5s ease-in-out infinite alternate;
+}
+
+.promo-coupon {
+  --rotate: -5deg;
+  top: 9%;
+  right: 28%;
+  width: 178px;
+  animation-delay: -0.5s;
+}
+
+.promo-seckill {
+  --rotate: 3deg;
+  top: 38%;
+  right: 0;
+  width: 164px;
+  animation-delay: -2s;
+}
+
+.promo-points {
+  --rotate: 1.5deg;
+  bottom: 8%;
+  right: 19%;
+  width: 168px;
+  animation-delay: -3.5s;
+}
+
+@keyframes authFloat {
+  from { transform: translateY(0) rotate(var(--rotate)); }
+  to { transform: translateY(-6px) rotate(var(--rotate)); }
+}
+
+.promo-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.promo-coupon .promo-icon { background: #fff0f1; color: #f45b73; }
+.promo-seckill .promo-icon { background: #fff6e2; color: #f0a020; }
+.promo-points .promo-icon { background: #ebf7ff; color: #2f9be8; }
+
+.promo-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.promo-copy small {
+  color: #7c8fa8;
+  font-size: 11px;
+}
+
+.promo-copy strong {
+  color: #1c3b63;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-promo { animation: none; }
+}
+
+@media (max-width: 1100px) {
+  .carousel-auth { padding-left: 32px; }
+  .auth-visual { flex-basis: 36%; min-width: 240px; }
+  .visual-ring { width: 186px; height: 186px; right: 12px; }
+  .visual-ring::before { inset: 18px; }
+  .auth-promo { gap: 8px; padding: 9px 11px; border-radius: 12px; }
+  .promo-coupon { width: 158px; right: 24%; }
+  .promo-seckill { width: 148px; right: 2%; }
+  .promo-points { width: 152px; right: 15%; }
+  .promo-icon { flex-basis: 32px; width: 32px; height: 32px; border-radius: 9px; }
+  .promo-copy strong { font-size: 13px; }
+  .hero-row.is-auth-hero .carousel-auth { padding: 28px 32px; }
+  .hero-row.is-auth-hero .auth-copy { max-width: 480px; }
+  .hero-row.is-auth-hero .auth-visual { flex-basis: 36%; min-width: 250px; }
+  .hero-row.is-auth-hero .visual-ring { width: 196px; height: 196px; right: 18px; }
+}
+
 .carousel-placeholder {
   width: 100%;
   height: 100%;
@@ -825,10 +1237,44 @@ onUnmounted(() => {
   .nav-title { font-size: 14px; }
   .nav-subtitle { display: none; }
   .carousel-section { margin-bottom: 0; }
+  .carousel-section.is-auth { aspect-ratio: auto; min-height: 300px; }
+  .carousel-auth { min-height: 300px; padding: 26px 28px; }
+  .auth-title { font-size: 24px; }
+  .hero-row.is-auth-hero .carousel-section.is-auth { min-height: 300px; }
+  .hero-row.is-auth-hero .carousel-auth { padding: 26px 28px; }
+  .hero-row.is-auth-hero .auth-copy { max-width: 430px; }
+  .hero-row.is-auth-hero .auth-visual { flex-basis: 32%; min-width: 220px; }
+  .hero-row.is-auth-hero .visual-ring { width: 178px; height: 178px; right: 8px; }
+  .hero-row.is-auth-hero .auth-title { font-size: 24px; }
   .carousel-placeholder h2 { font-size: 20px; }
   .carousel-placeholder p { margin: 0; font-size: 13px; }
   .section-title { font-size: 18px; margin: 0 0 12px; padding-bottom: 8px; }
   .product-block { margin-bottom: 22px; }
   .item-meta { flex-wrap: wrap; gap: 4px; }
+}
+
+@media (max-width: 640px) {
+  .carousel-section.is-auth { min-height: 292px; }
+  .carousel-auth {
+    align-items: center;
+    justify-content: center;
+    min-height: 292px;
+    padding: 24px 20px;
+  }
+  .auth-visual { display: none; }
+  .auth-copy {
+    align-items: center;
+    max-width: 100%;
+    text-align: center;
+  }
+  .hero-row.is-auth-hero .carousel-section.is-auth { min-height: 292px; }
+  .hero-row.is-auth-hero .carousel-auth { padding: 24px 20px; }
+  .hero-row.is-auth-hero .auth-copy { align-items: center; max-width: 100%; text-align: center; }
+  .hero-row.is-auth-hero .auth-title { margin-top: 12px; }
+  .hero-row.is-auth-hero .auth-desc { margin-bottom: 14px; }
+  .auth-title { margin-top: 12px; }
+  .auth-desc { margin-bottom: 14px; }
+  .auth-perks,
+  .auth-actions { justify-content: center; }
 }
 </style>

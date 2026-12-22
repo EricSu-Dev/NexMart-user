@@ -51,7 +51,7 @@
       />
 
       <div v-loading="paging" class="result-content">
-        <el-empty v-if="products.length === 0" description="没有商品满足当前条件，可以调整预算或放宽筛选。" />
+        <el-empty v-if="products.length === 0" :description="emptyDescription" />
         <div v-else class="product-grid">
           <RouterLink
             v-for="product in products"
@@ -142,6 +142,14 @@ const conditionLabels = computed(() => {
     labels.push(sortLabels[filters.sortBy] + (filters.sortOrder === 'asc' ? '从低到高' : '从高到低'))
   }
   return labels
+})
+
+const emptyDescription = computed(() => {
+  const filters = plan.value?.filters
+  if (filters && (filters.minPrice != null || filters.maxPrice != null)) {
+    return '没有商品满足当前条件，可以调整预算或放宽筛选。'
+  }
+  return '没有商品满足当前条件，请尝试更换关键词或放宽筛选。'
 })
 
 async function fetchProducts(filters, page) {
