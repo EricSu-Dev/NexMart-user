@@ -72,7 +72,7 @@
         <div v-if="!zeroAmountMessage" class="ai-panel">
           <div class="ai-panel-head">
             <div class="ai-panel-title">
-              <span class="ai-badge">AI</span>
+              <AiMark class="ai-badge" />
               <div>
                 <strong>用券解读</strong>
                 <p>结合当前试算，帮你快速总结最优方案</p>
@@ -97,6 +97,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { orderApi } from '@/api/order'
+import AiMark from '@/components/AiMark.vue'
 
 const props = defineProps({
   request: { type: Object, required: true },
@@ -447,7 +448,8 @@ onUnmounted(() => {
 
 .empty-tip {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
   margin: 0;
   padding: 11px 13px;
@@ -456,6 +458,7 @@ onUnmounted(() => {
   color: #7a8aa0;
   font-size: 12.5px;
   line-height: 1.6;
+  text-align: center;
 }
 
 .empty-tip::before {
@@ -463,7 +466,6 @@ onUnmounted(() => {
   flex: none;
   width: 6px;
   height: 6px;
-  margin-top: 6px;
   border-radius: 50%;
   background: #c0ccda;
 }
@@ -490,19 +492,10 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-.ai-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.ai-panel-title .ai-badge {
+  flex: none;
   width: 30px;
   height: 30px;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #4aa3ff, #247be5);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.2px;
 }
 
 .ai-panel-title strong {

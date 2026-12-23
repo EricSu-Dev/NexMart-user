@@ -914,12 +914,13 @@ onBeforeUnmount(async () => {
 
 <style scoped>
 :global(.page-content:has(.checkout-page)) { display: flex; flex-direction: column; }
-.checkout-page { padding: 24px 0; flex: 1; display: flex; flex-direction: column; }
-.container { max-width: 1200px; width: 100%; margin: 0 auto; padding: 0 20px; box-sizing: border-box; flex: 1; display: flex; flex-direction: column; }
+.checkout-page { padding: 24px 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.container { max-width: 1200px; width: 100%; margin: 0 auto; padding: 0 20px; box-sizing: border-box; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 .checkout-breadcrumb {
   margin-bottom: 24px;
   font-size: 16px;
+  flex-shrink: 0;
 }
 
 .checkout-layout { display: flex; flex-direction: column; gap: 20px; }
@@ -1343,31 +1344,50 @@ onBeforeUnmount(async () => {
   .checkout-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: minmax(0, 1fr);
     gap: 24px;
     align-items: stretch;
     flex: 1;
+    min-height: 0;
+    overflow: hidden;
   }
   .checkout-main {
     display: flex;
     flex-direction: column;
     gap: 20px;
     min-width: 0;
+    min-height: 0;
     grid-column: 1;
     grid-row: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 6px;
+    scrollbar-gutter: stable;
   }
+  .checkout-main > * { flex-shrink: 0; }
+  .checkout-main::-webkit-scrollbar { width: 6px; }
+  .checkout-main::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  .checkout-main::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
   .checkout-side {
     display: flex;
     flex-direction: column;
     gap: 20px;
     min-width: 0;
+    min-height: 0;
     grid-column: 2;
     grid-row: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
   }
-  .remark-card { flex: 1; display: flex; flex-direction: column; }
+  .checkout-side::-webkit-scrollbar { display: none; }
+  .checkout-side > * { flex-shrink: 0; }
+  .remark-card { flex: 1 0 auto; display: flex; flex-direction: column; }
   .remark-card :deep(.el-textarea) { flex: 1; }
   .remark-card :deep(.el-textarea__inner) { height: 100%; min-height: 96px; resize: none; }
-  .submit-section { flex: 1; }
-  .submit-btn { width: 100%; margin-top: auto; }
+  .submit-section { flex: 1 0 auto; }
+  .summary-info { margin-block: auto; }
+  .submit-btn { width: 100%; }
   .item-coupon-column:empty { display: none; }
 }
 
