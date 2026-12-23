@@ -19,7 +19,11 @@
         {{ loading ? '查找中…' : '查找' }}
       </el-button>
     </form>
-    <p class="find-note">{{ isHistory ? '按每件商品的最后浏览时间查找。' : '可以按商品名称或收藏时间查找。' }}</p>
+    <p class="find-note">
+      {{ isHistory
+        ? '可用一句话描述时间和商品，例如「昨天看过的耳机」；只输入关键词时，效果与上方搜索框一致。'
+        : '可用一句话描述时间和商品，例如「上周收藏的键盘」；只输入关键词时，效果与上方搜索框一致。' }}
+    </p>
     <p v-if="error" class="find-error" role="alert">{{ error }}</p>
     <div v-if="result" class="find-results" aria-live="polite">
       <p class="find-note">{{ filterSummary }}</p>

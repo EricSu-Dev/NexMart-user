@@ -1341,6 +1341,8 @@ onBeforeUnmount(async () => {
 }
 
 @media (min-width: 1500px) {
+  :global(.layout:has(.checkout-page)) { height: 100vh; overflow: hidden; }
+  :global(.page-content:has(.checkout-page)) { min-height: 0; overflow: hidden; }
   .checkout-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
