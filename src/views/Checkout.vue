@@ -7,38 +7,88 @@
       </el-breadcrumb>
 
       <div class="checkout-layout">
-        <!-- 1. 收货信息 -->
-        <div class="receiver-card card">
-          <div class="card-header">
-            <h3>收货信息</h3>
-            <el-button v-if="addressList.length > 0" link type="primary" @click="showAddressDialog = true">切换地址</el-button>
-          </div>
-
-          <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
-            <div v-if="addressList.length > 0" class="selected-address">
-              <div class="addr-row">
-                <span class="addr-name">{{ form.receiverName }}</span>
-                <span class="addr-phone">{{ form.receiverPhone }}</span>
-              </div>
-              <div class="addr-detail">
-                {{ form.address }}
-              </div>
+        <aside class="checkout-side">
+          <!-- 1. 收货信息 -->
+          <div class="receiver-card card">
+            <div class="card-header">
+              <h3>收货信息</h3>
+              <el-button v-if="addressList.length > 0" link type="primary" @click="showAddressDialog = true">切换地址</el-button>
             </div>
 
-            <template v-else>
-              <el-form-item label="收货人" prop="receiverName">
-                <el-input v-model="form.receiverName" placeholder="请输入收货人姓名" />
-              </el-form-item>
-              <el-form-item label="手机号" prop="receiverPhone">
-                <el-input v-model="form.receiverPhone" placeholder="请输入手机号" />
-              </el-form-item>
-              <el-form-item label="收货地址" prop="address">
-                <el-input v-model="form.address" type="textarea" :rows="2" placeholder="请输入详细地址" />
-              </el-form-item>
-            </template>
-          </el-form>
-        </div>
+            <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
+              <div v-if="addressList.length > 0" class="selected-address">
+                <div class="addr-row">
+                  <span class="addr-name">{{ form.receiverName }}</span>
+                  <span class="addr-phone">{{ form.receiverPhone }}</span>
+                </div>
+                <div class="addr-detail">
+                  {{ form.address }}
+                </div>
+              </div>
 
+              <template v-else>
+                <el-form-item label="收货人" prop="receiverName">
+                  <el-input v-model="form.receiverName" placeholder="请输入收货人姓名" />
+                </el-form-item>
+                <el-form-item label="手机号" prop="receiverPhone">
+                  <el-input v-model="form.receiverPhone" placeholder="请输入手机号" />
+                </el-form-item>
+                <el-form-item label="收货地址" prop="address">
+                  <el-input v-model="form.address" type="textarea" :rows="2" placeholder="请输入详细地址" />
+                </el-form-item>
+              </template>
+            </el-form>
+          </div>
+
+          <!-- 5. 价格汇总 & 提交 -->
+          <div class="submit-section card">
+            <div class="summary-info">
+              <div class="summary-row">
+                <span>订单原价</span>
+                <span class="summary-val">¥{{ previewData.originalAmount.toFixed(2) }}</span>
+              </div>
+              <div v-if="Number(previewData.promotionTotalDiscount || 0) > 0" class="summary-row promo">
+                <span>活动优惠</span>
+                <span class="summary-val">-¥{{ Number(previewData.promotionTotalDiscount || 0).toFixed(2) }}</span>
+              </div>
+              <div v-if="Number(previewData.seckillDiscount || 0) > 0" class="summary-row promo seckill">
+                <span>秒杀优惠</span>
+                <span class="summary-val">-¥{{ Number(previewData.seckillDiscount || 0).toFixed(2) }}</span>
+              </div>
+              <div v-if="Number(previewData.productCouponTotalDiscount || 0) > 0" class="summary-row coupon">
+                <span>商品券优惠</span>
+                <span class="summary-val">-¥{{ Number(previewData.productCouponTotalDiscount || 0).toFixed(2) }}</span>
+              </div>
+              <div v-if="Number(previewData.orderCouponDiscount || 0) > 0" class="summary-row coupon">
+                <span>订单券优惠</span>
+                <span class="summary-val">-¥{{ Number(previewData.orderCouponDiscount || 0).toFixed(2) }}</span>
+              </div>
+              <el-divider style="margin: 12px 0;" />
+              <div class="summary-row total">
+                <span>实付金额</span>
+                <div class="price-container">
+                  <span class="pay-price">¥{{ previewData.finalAmount.toFixed(2) }}</span>
+                </div>
+              </div>
+            </div>
+            <p v-if="zeroAmountMessage" class="preview-error" role="alert">{{ zeroAmountMessage }}</p>
+            <div v-if="previewError" class="preview-error">
+              {{ previewErrorMessage || '价格计算失败，请重试后再提交。' }}
+              <el-button link type="primary" @click="fetchPricePreview">重新计算</el-button>
+              <el-button link type="primary" @click="$router.push('/cart')">返回购物车</el-button>
+            </div>
+            <div v-if="submitError" class="preview-error" role="alert">
+              {{ submitError }}
+              <el-button link type="primary" @click="$router.push('/cart')">返回购物车</el-button>
+            </div>
+            <el-button
+              type="primary" size="large" class="submit-btn"
+              :loading="submitting || previewLoading" :disabled="previewLoading || previewError || !previewReady" @click="submitOrder"
+            >提交订单</el-button>
+          </div>
+        </aside>
+
+        <div class="checkout-main">
         <!-- 2. 商品清单 -->
         <div class="order-items card">
           <div class="card-header">
@@ -142,52 +192,6 @@
           <h3>订单备注</h3>
           <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="选填，可以填写您的特殊需求" maxlength="200" show-word-limit />
         </div>
-
-        <!-- 5. 价格汇总 & 提交 -->
-        <div class="submit-section card">
-          <div class="summary-info">
-            <div class="summary-row">
-              <span>订单原价</span>
-              <span class="summary-val">¥{{ previewData.originalAmount.toFixed(2) }}</span>
-            </div>
-            <div v-if="Number(previewData.promotionTotalDiscount || 0) > 0" class="summary-row promo">
-              <span>活动优惠</span>
-              <span class="summary-val">-¥{{ Number(previewData.promotionTotalDiscount || 0).toFixed(2) }}</span>
-            </div>
-            <div v-if="Number(previewData.seckillDiscount || 0) > 0" class="summary-row promo seckill">
-              <span>秒杀优惠</span>
-              <span class="summary-val">-¥{{ Number(previewData.seckillDiscount || 0).toFixed(2) }}</span>
-            </div>
-            <div v-if="Number(previewData.productCouponTotalDiscount || 0) > 0" class="summary-row coupon">
-              <span>商品券优惠</span>
-              <span class="summary-val">-¥{{ Number(previewData.productCouponTotalDiscount || 0).toFixed(2) }}</span>
-            </div>
-            <div v-if="Number(previewData.orderCouponDiscount || 0) > 0" class="summary-row coupon">
-              <span>订单券优惠</span>
-              <span class="summary-val">-¥{{ Number(previewData.orderCouponDiscount || 0).toFixed(2) }}</span>
-            </div>
-            <el-divider style="margin: 12px 0;" />
-            <div class="summary-row total">
-              <span>实付金额</span>
-              <div class="price-container">
-                <span class="pay-price">¥{{ previewData.finalAmount.toFixed(2) }}</span>
-              </div>
-            </div>
-          </div>
-          <p v-if="zeroAmountMessage" class="preview-error" role="alert">{{ zeroAmountMessage }}</p>
-          <div v-if="previewError" class="preview-error">
-            {{ previewErrorMessage || '价格计算失败，请重试后再提交。' }}
-            <el-button link type="primary" @click="fetchPricePreview">重新计算</el-button>
-            <el-button link type="primary" @click="$router.push('/cart')">返回购物车</el-button>
-          </div>
-          <div v-if="submitError" class="preview-error" role="alert">
-            {{ submitError }}
-            <el-button link type="primary" @click="$router.push('/cart')">返回购物车</el-button>
-          </div>
-          <el-button
-            type="primary" size="large" class="submit-btn"
-            :loading="submitting || previewLoading" :disabled="previewLoading || previewError || !previewReady" @click="submitOrder"
-          >提交订单</el-button>
         </div>
       </div>
     </div>
@@ -918,21 +922,53 @@ onBeforeUnmount(async () => {
 }
 
 .checkout-layout { display: flex; flex-direction: column; gap: 20px; }
+.checkout-main, .checkout-side { display: contents; }
+.receiver-card { order: 1; }
+.order-items { order: 2; }
+.coupon-card { order: 3; }
+.remark-card { order: 4; }
+.submit-section { order: 5; }
 
-.card { background: #fff; border-radius: 10px; padding: 24px; }
-.card h3 { font-size: 16px; color: #303133; margin: 0 0 18px; font-weight: 700; }
+.card {
+  background: #fff;
+  border: 1px solid #e7edf6;
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: 0 8px 24px rgba(31, 58, 95, 0.05);
+}
+.card h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  color: #172033;
+  margin: 0 0 16px;
+  font-weight: 750;
+  letter-spacing: -0.1px;
+}
+.card h3::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4aa3ff, #1677ff);
+}
 
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
 .card-header h3 { margin: 0; }
 
 .selected-address {
-  background: #fdf6ec; border: 1px dashed #e6a23c; border-radius: 8px;
-  padding: 15px;
+  background: #f8fbff;
+  border: 1px solid #e1ebf8;
+  border-left: 3px solid #4aa3ff;
+  border-radius: 12px;
+  padding: 14px;
 }
-.addr-row { margin-bottom: 8px; }
-.addr-name { font-size: 16px; font-weight: 700; color: #303133; margin-right: 12px; }
-.addr-phone { color: #606266; }
-.addr-detail { font-size: 14px; color: #303133; line-height: 1.5; }
+.addr-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 8px; }
+.addr-name { font-size: 15px; font-weight: 700; color: #172033; margin-right: 0; }
+.addr-phone { color: #64748b; font-size: 13px; }
+.addr-detail { font-size: 13px; color: #475569; line-height: 1.65; overflow-wrap: anywhere; }
 
 .order-item { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #f5f5f5; }
 .order-item:last-child { border-bottom: none; }
@@ -1306,13 +1342,25 @@ onBeforeUnmount(async () => {
   .container { max-width: 1320px; }
   .checkout-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 20px;
     align-items: start;
   }
-  .checkout-layout > :not(.submit-section) { grid-column: 1; min-width: 0; }
-  .submit-section {
+  .checkout-main {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .checkout-side {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
     grid-column: 2;
-    grid-row: 1 / span 4;
+    grid-row: 1;
     position: sticky;
     top: calc(var(--nav-height) + 42px);
   }
