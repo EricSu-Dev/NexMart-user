@@ -1339,11 +1339,11 @@ onBeforeUnmount(async () => {
 }
 
 @media (min-width: 1500px) {
-  .container { max-width: 1320px; }
+  .container { max-width: 1440px; box-sizing: border-box; }
   .checkout-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
-    gap: 20px;
+    gap: 24px;
     align-items: start;
   }
   .checkout-main {
