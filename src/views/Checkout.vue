@@ -95,7 +95,8 @@
             <h3>商品清单</h3>
             <CheckoutCouponAdvice :request="previewPayload" :order-items="orderItems"
               :disabled="previewLoading || couponLoading || submitting || !previewReady"
-              @coupon-center-return="refreshCouponsAfterClaim" />
+              @coupon-center-return="refreshCouponsAfterClaim"
+              @apply-plan="applyCouponPlan" />
           </div>
           <div v-for="item in orderItems" :key="item.id" class="order-item">
             <ProductImage :src="item.coverUrl" :alt="item.productName" class="checkout-item-image" compact />
@@ -645,6 +646,42 @@ const previewPayload = computed(() => ({
 const refreshCouponsAfterClaim = async () => {
   await loadAvailableCoupons()
   await fetchPricePreview()
+}
+
+const applyCouponPlan = async (plan) => {
+  if (!plan) return
+  const nextProductMap = {}
+  const productCoupons = Array.isArray(plan.productCoupons) && plan.productCoupons.length
+    ? plan.productCoupons
+    : (plan.productCoupon ? [plan.productCoupon] : [])
+  for (const productCoupon of productCoupons) {
+    if (!productCoupon.userCouponId || !productCoupon.cartItemId) continue
+    const itemId = productCoupon.cartItemId
+    const list = allProductCouponsMap.value[itemId] || []
+    const found = list.find(c => String(c.userCouponId) === String(productCoupon.userCouponId))
+    nextProductMap[itemId] = found || {
+      userCouponId: productCoupon.userCouponId,
+      couponId: productCoupon.couponId,
+      name: productCoupon.couponName
+    }
+  }
+  selectedProductCouponsMap.value = nextProductMap
+
+  if (plan.orderCoupon?.userCouponId) {
+    const found = availableOrderCoupons.value.find(
+      c => String(c.userCouponId) === String(plan.orderCoupon.userCouponId)
+    )
+    selectedOrderCoupon.value = found || {
+      userCouponId: plan.orderCoupon.userCouponId,
+      couponId: plan.orderCoupon.couponId,
+      name: plan.orderCoupon.couponName
+    }
+  } else {
+    selectedOrderCoupon.value = null
+  }
+
+  await fetchPricePreview()
+  ElMessage.success('已使用最优用券组合')
 }
 
 // 核心价格预检接口

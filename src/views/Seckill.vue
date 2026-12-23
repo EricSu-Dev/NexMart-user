@@ -157,7 +157,11 @@
             <div
               v-for="item in couponItems"
               :key="item.id"
-              :class="['coupon-card', { 'is-disabled': item.purchased || isCouponSoldOut(item) }]"
+              :id="'seckill-coupon-' + item.id"
+              :class="['coupon-card', {
+                'is-disabled': item.purchased || isCouponSoldOut(item),
+                'is-linked': highlightedCouponId && String(item.couponId) === String(highlightedCouponId)
+              }]"
             >
               <!-- 左侧：主要金额/折扣 -->
               <div class="coupon-left">
@@ -299,8 +303,8 @@
 
 <script setup>
 import { isPriceReduced } from '@/utils/price'
-import { ref, computed, onMounted, onBeforeUnmount, reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount, reactive, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Goods, Ticket, Location, Plus, Picture, Warning } from '@element-plus/icons-vue'
 import { seckillApi } from '@/api/seckill'
 import { addressApi } from '@/api/address'
@@ -308,11 +312,13 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { pcaTextArr } from 'element-china-area-data'
 import dayjs from 'dayjs'
 
+const route = useRoute()
 const router = useRouter()
 
 const activeTab = ref('product')
 const activityList = ref([])
 const selectedActivityId = ref(null)
+const highlightedCouponId = ref('')
 const productItems = ref([])
 const couponItems = ref([])
 const itemsLoading = ref(false)
@@ -456,7 +462,11 @@ const loadActivities = async () => {
     const res = await seckillApi.getActivityList(typeMap[activeTab.value])
     activityList.value = (res.data || []).sort((a, b) => a.phase - b.phase)
     if (activityList.value.length > 0) {
-      const activeAct = activityList.value.find(a => a.phase === 2) || activityList.value[0]
+      const requestedActivityId = typeof route.query.activityId === 'string'
+        && activeTab.value === 'coupon' ? Number(route.query.activityId) : null
+      const requestedActivity = requestedActivityId == null ? null
+        : activityList.value.find(a => Number(a.id) === requestedActivityId)
+      const activeAct = requestedActivity || activityList.value.find(a => a.phase === 2) || activityList.value[0]
       selectedActivityId.value = activeAct.id
       startCountdown()
       await loadItems()
@@ -689,8 +699,25 @@ const handleSeckillResult = (e) => {
   }
 }
 
+const scrollToLinkedCoupon = async () => {
+  const queryCouponId = typeof route.query.couponId === 'string' ? route.query.couponId : ''
+  if (!queryCouponId) return
+  highlightedCouponId.value = queryCouponId
+  await nextTick()
+  const queryItemId = typeof route.query.seckillItemId === 'string' ? route.query.seckillItemId : ''
+  const item = couponItems.value.find(i =>
+    (queryItemId && String(i.id) === queryItemId) || String(i.couponId) === queryCouponId)
+  if (item) document.getElementById('seckill-coupon-' + item.id)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+
+const initPage = async () => {
+  if (typeof route.query.couponId === 'string') activeTab.value = 'coupon'
+  await loadActivities()
+  if (activeTab.value === 'coupon') await scrollToLinkedCoupon()
+}
+
 onMounted(() => {
-  loadActivities()
+  initPage()
   loadAddresses()
   window.addEventListener('seckill-result', handleSeckillResult)
 })
@@ -1367,6 +1394,11 @@ onBeforeUnmount(() => {
 .coupon-card.is-disabled .value,
 .coupon-card.is-disabled .unit {
   color: #8c8c8c;
+}
+
+.coupon-card.is-linked {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 3px;
 }
 
 .empty-hint {

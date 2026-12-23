@@ -1,6 +1,6 @@
 {
   "name": "nexmart-user",
-  "version": "2.3",
+  "version": "2.5",
   "private": true,
   "scripts": {
     "dev": "vite --port 8085",

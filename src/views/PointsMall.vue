@@ -50,7 +50,11 @@
         <div 
           v-for="item in mallItems" 
           :key="item.id" 
-          :class="['coupon-card', { 'is-disabled': item.redeemable !== true }]"
+          :id="'points-coupon-' + item.couponId"
+          :class="['coupon-card', {
+            'is-disabled': item.redeemable !== true,
+            'is-linked': highlightedCouponId && String(item.couponId) === String(highlightedCouponId)
+          }]"
         >
           <!-- Left: Coupon Value -->
           <div class="coupon-left">
@@ -149,15 +153,19 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { Coin, ShoppingBag, CircleCheckFilled, Present, Calendar, ArrowRight } from '@element-plus/icons-vue'
 import { pointsApi } from '@/api/points'
 import { ElMessageBox } from 'element-plus'
 import dayjs from 'dayjs'
 
+const route = useRoute()
 const loading = reactive({
   mall: false
 })
+
+const highlightedCouponId = ref('')
 
 const mallReady = ref(false)
 const exchanging = ref(false)
@@ -231,8 +239,20 @@ const formatDate = (dateStr, format = 'YYYY-MM-DD HH:mm') => {
 }
 
 
-onMounted(() => {
-  loadMallData()
+const scrollToLinkedCoupon = async () => {
+  const queryCouponId = typeof route.query.couponId === 'string' ? route.query.couponId : ''
+  const queryItemId = typeof route.query.itemId === 'string' ? route.query.itemId : ''
+  if (!queryCouponId && !queryItemId) return
+  highlightedCouponId.value = queryCouponId
+  await nextTick()
+  const item = mallItems.value.find(i =>
+    (queryItemId && String(i.id) === queryItemId) || (queryCouponId && String(i.couponId) === queryCouponId))
+  if (item) document.getElementById('points-coupon-' + item.couponId)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+
+onMounted(async () => {
+  await loadMallData()
+  await scrollToLinkedCoupon()
 })
 </script>
 
@@ -609,6 +629,11 @@ onMounted(() => {
 .coupon-card.is-disabled .value,
 .coupon-card.is-disabled .unit {
   color: #94a3b8;
+}
+
+.coupon-card.is-linked {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 3px;
 }
 
 /* Log Section */

@@ -143,7 +143,7 @@ const routes = [
         path: 'customer-service',
         name: 'CustomerService',
         component: () => import('@/views/CustomerService.vue'),
-        meta: { title: '人工客服' }
+        meta: { title: '人工客服', requireAuth: true }
       },
       {
         path: 'ai-assistant',

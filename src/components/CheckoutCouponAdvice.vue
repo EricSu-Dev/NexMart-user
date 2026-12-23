@@ -6,7 +6,7 @@
   <el-dialog class="ai-dialog" v-model="visible" title="结算用券对比" width="min(680px, calc(100% - 32px))" append-to-body>
     <div class="coupon-comparison" v-loading="loading">
       <div v-if="comparison">
-        <p class="comparison-note comparison-intro">按当前结算商品试算，每个备选方案只增加或替换一张券。</p>
+        <p class="comparison-note comparison-intro">按当前结算商品试算，商品券可与订单券叠加；有促销活动时订单券不可叠加。</p>
         <dl class="amount-cards">
           <div class="primary">
             <dt>当前所选</dt>
@@ -27,16 +27,58 @@
         <div v-if="comparison.bestOwned" class="coupon-option coupon-option--owned">
           <div class="option-top">
             <span class="option-tag">已领券最优</span>
-            <span class="option-save">可省 {{ money(comparison.bestOwned.savingsFromCurrent) }}</span>
           </div>
           <div class="option-row">
             <div class="option-info">
-              <strong class="option-title">{{ comparison.bestOwned.couponName }}</strong>
-              <p>{{ itemLabel(comparison.bestOwned) }}</p>
+              <div v-if="productCouponsOf(comparison.bestOwned).length || comparison.bestOwned.orderCoupon" class="plan-parts">
+                <template v-for="(use, index) in productCouponsOf(comparison.bestOwned)"
+                  :key="'best-product-' + (use.userCouponId || use.couponId) + '-' + index">
+                  <div class="plan-part">
+                    <span class="part-tag part-tag--product">商品券</span>
+                    <div class="part-body">
+                      <strong>{{ use.couponName }}</strong>
+                      <span>
+                        {{ use.terms }}
+                        <template v-if="use.productName">
+                          · {{ use.productName }}
+                        </template>
+                      </span>
+                    </div>
+                  </div>
+                  <div v-if="index < productCouponsOf(comparison.bestOwned).length - 1"
+                    class="plan-plus plan-plus--product" aria-hidden="true">+</div>
+                </template>
+                <div v-if="productCouponsOf(comparison.bestOwned).length && comparison.bestOwned.orderCoupon"
+                  class="plan-plus" aria-hidden="true">+</div>
+                <div v-if="comparison.bestOwned.orderCoupon" class="plan-part">
+                  <span class="part-tag part-tag--order">订单券</span>
+                  <div class="part-body">
+                    <strong>{{ comparison.bestOwned.orderCoupon.couponName }}</strong>
+                    <span>{{ comparison.bestOwned.orderCoupon.terms }}</span>
+                  </div>
+                </div>
+              </div>
+              <template v-else>
+                <strong class="option-title">{{ comparison.bestOwned.couponName }}</strong>
+                <p>{{ itemLabel(comparison.bestOwned) }}</p>
+              </template>
             </div>
-            <div class="option-pay">
-              <span>预计应付</span>
-              <strong>{{ money(comparison.bestOwned.amounts.finalAmount) }}</strong>
+            <div class="owned-side">
+              <span v-if="Number(comparison.bestOwned.savingsFromCurrent) > 0" class="option-save">
+                可省 {{ money(comparison.bestOwned.savingsFromCurrent) }}
+              </span>
+              <span v-else class="option-best-current">当前已是最优</span>
+              <div class="option-pay">
+                <span>预计应付</span>
+                <strong>{{ money(comparison.bestOwned.amounts.finalAmount) }}</strong>
+              </div>
+              <el-button
+                v-if="canUseBestOwned"
+                type="primary"
+                size="small"
+                class="use-btn"
+                @click="applyBestOwned"
+              >去使用</el-button>
             </div>
           </div>
         </div>
@@ -45,19 +87,53 @@
           <h3>领券中心</h3>
           <span v-if="comparison.claimableOptions.length" class="section-meta">{{ comparison.claimableOptions.length }} 张可领</span>
         </div>
+        <p v-if="comparison.claimableOptions.length > 1 || comparison.claimableOptions.some(option => option.upgradeFrom)" class="comparison-note">
+          以下 {{ comparison.claimableOptions.length }} 张券可一起领取使用<template v-if="comparison.claimableOptions.some(option => option.upgradeFrom)">，标有“升级替换”的券会替换该商品原已领券</template>。
+        </p>
+        <div v-if="claimableShared.pay" class="section-summary">
+          <div class="summary-main">
+            <span>全部领取并使用后</span>
+            <span>预计应付 <strong>{{ money(comparison.claimableOptions[0].amounts.finalAmount) }}</strong></span>
+            <span class="summary-pill">比当前省 {{ money(comparison.claimableOptions[0].savingsFromCurrent) }}</span>
+            <span v-if="comparison.bestOwned" class="summary-pill">
+              比已领券最优再省 {{ money(comparison.claimableOptions[0].savingsFromBestOwned) }}
+            </span>
+          </div>
+          <p v-if="claimableShared.order && comparison.claimableOptions[0].orderCoupon" class="summary-sub">
+            可搭配已领订单券：{{ comparison.claimableOptions[0].orderCoupon.couponName }}（{{ comparison.claimableOptions[0].orderCoupon.terms }}）
+          </p>
+          <p v-if="claimableShared.owned && additionalOwnedProductCoupons(comparison.claimableOptions[0]).length" class="summary-sub">
+            同时使用已领商品券：{{ formatProductCoupons(additionalOwnedProductCoupons(comparison.claimableOptions[0])) }}
+          </p>
+        </div>
         <template v-if="comparison.claimableOptions.length">
-          <div v-for="option in comparison.claimableOptions" :key="option.couponId" class="coupon-option">
+          <div v-for="option in comparison.claimableOptions" :key="'center-' + option.couponId" class="coupon-option">
             <div class="option-row">
               <div class="option-info">
-                <strong class="option-title">{{ option.couponName }}</strong>
+                <div class="option-title-line">
+                  <strong class="option-title">{{ option.couponName }}</strong>
+                  <span v-if="option.upgradeFrom" class="upgrade-badge">升级替换</span>
+                </div>
                 <p>{{ option.terms }} · 用于 {{ itemLabel(option) }}</p>
-                <div class="option-savings">
+                <p v-if="option.upgradeFrom" class="upgrade-note">
+                  原已领：{{ option.upgradeFrom.couponName }}（{{ option.upgradeFrom.terms }}，原省 {{ money(option.upgradeFrom.discountAmount) }}）
+                </p>
+                <p v-if="!claimableShared.owned && additionalOwnedProductCoupons(option).length" class="combo-note">
+                  同时使用已领商品券：{{ formatProductCoupons(additionalOwnedProductCoupons(option)) }}
+                </p>
+                <p v-if="!claimableShared.bundle && otherClaimableProductCoupons(option).length" class="combo-note">
+                  同时领取并使用：{{ formatProductCoupons(otherClaimableProductCoupons(option)) }}
+                </p>
+                <p v-if="!claimableShared.order && option.orderCoupon" class="combo-note">
+                  可搭配已领订单券：{{ option.orderCoupon.couponName }}（{{ option.orderCoupon.terms }}）
+                </p>
+                <div v-if="!claimableShared.pay" class="option-savings">
                   <span>比当前省 {{ money(option.savingsFromCurrent) }}</span>
-                  <span v-if="comparison.bestOwned">比已领券再省 {{ money(option.savingsFromBestOwned) }}</span>
+                  <span v-if="comparison.bestOwned">比已领券最优再省 {{ money(option.savingsFromBestOwned) }}</span>
                 </div>
               </div>
               <div class="option-side">
-                <div class="option-pay">
+                <div v-if="!claimableShared.pay" class="option-pay">
                   <span>预计应付</span>
                   <strong>{{ money(option.amounts.finalAmount) }}</strong>
                 </div>
@@ -67,9 +143,114 @@
             </div>
           </div>
         </template>
-        <p v-else-if="!zeroAmountMessage" class="empty-tip">按这次试算，暂无能进一步降低应付金额的可领券。</p>
+        <p v-else-if="!zeroAmountMessage" class="empty-tip">按这次试算，领券中心暂无能进一步降低应付金额的可领券。</p>
 
-        <div v-if="!zeroAmountMessage" class="ai-panel">
+        <template v-if="Number(comparison.current.promotionDiscount || 0) > 0">
+          <p class="comparison-note order-coupon-blocked">当前订单有促销活动，订单券不可与促销叠加，暂不推荐秒杀和积分商城订单券。</p>
+        </template>
+        <template v-else>
+          <div class="section-head">
+            <h3>限时秒杀</h3>
+            <span v-if="comparison.seckillOptions?.length" class="section-meta">{{ comparison.seckillOptions.length }} 张可抢</span>
+          </div>
+          <div v-if="seckillShared.pay" class="section-summary">
+            <div class="summary-main">
+              <span>使用其中一张后</span>
+              <span>预计应付 <strong>{{ money(comparison.seckillOptions[0].amounts.finalAmount) }}</strong></span>
+              <span class="summary-pill">比当前省 {{ money(comparison.seckillOptions[0].savingsFromCurrent) }}</span>
+              <span v-if="comparison.bestOwned" class="summary-pill">
+                比已领券最优再省 {{ money(comparison.seckillOptions[0].savingsFromBestOwned) }}
+              </span>
+            </div>
+            <p v-if="seckillShared.combo && productCouponsOf(comparison.seckillOptions[0]).length" class="summary-sub">
+              可搭配已领商品券：{{ formatProductCoupons(productCouponsOf(comparison.seckillOptions[0])) }}
+            </p>
+          </div>
+          <template v-if="comparison.seckillOptions?.length">
+            <div v-for="option in comparison.seckillOptions" :key="'seckill-' + option.couponId" class="coupon-option">
+              <div class="option-row">
+                <div class="option-info">
+                  <strong class="option-title">{{ option.couponName }}</strong>
+                  <p>
+                    {{ option.terms }}
+                    <template v-if="option.activityName"> · {{ option.activityName }}</template>
+                    <template v-if="option.receiveEnd"> · 截止 {{ formatDeadline(option.receiveEnd) }}</template>
+                  </p>
+                  <p v-if="!seckillShared.combo && productCouponsOf(option).length" class="combo-note">
+                    可搭配已领商品券：{{ formatProductCoupons(productCouponsOf(option)) }}
+                  </p>
+                  <div v-if="!seckillShared.pay" class="option-savings">
+                    <span>比当前省 {{ money(option.savingsFromCurrent) }}</span>
+                    <span v-if="comparison.bestOwned">比已领券最优再省 {{ money(option.savingsFromBestOwned) }}</span>
+                  </div>
+                </div>
+                <div class="option-side">
+                  <div v-if="!seckillShared.pay" class="option-pay">
+                    <span>预计应付</span>
+                    <strong>{{ money(option.amounts.finalAmount) }}</strong>
+                  </div>
+                  <RouterLink :to="{ name: 'Seckill', query: {
+                      activityId: option.activityId,
+                      couponId: option.couponId,
+                      seckillItemId: option.seckillItemId
+                    } }" target="_blank" rel="noopener" class="claim-link" @click="couponCenterOpened = true">去抢券</RouterLink>
+                </div>
+              </div>
+            </div>
+          </template>
+          <p v-else-if="!zeroAmountMessage" class="empty-tip">当前暂无可抢且更省的秒杀订单券。</p>
+
+          <div class="section-head">
+            <h3>积分商城</h3>
+            <span v-if="comparison.pointsOptions?.length" class="section-meta">{{ comparison.pointsOptions.length }} 张可兑</span>
+          </div>
+          <div v-if="pointsShared.pay" class="section-summary">
+            <div class="summary-main">
+              <span>兑换其中一张后</span>
+              <span>预计应付 <strong>{{ money(comparison.pointsOptions[0].amounts.finalAmount) }}</strong></span>
+              <span class="summary-pill">比当前省 {{ money(comparison.pointsOptions[0].savingsFromCurrent) }}</span>
+              <span v-if="comparison.bestOwned" class="summary-pill">
+                比已领券最优再省 {{ money(comparison.pointsOptions[0].savingsFromBestOwned) }}
+              </span>
+            </div>
+            <p v-if="pointsShared.combo && productCouponsOf(comparison.pointsOptions[0]).length" class="summary-sub">
+              可搭配已领商品券：{{ formatProductCoupons(productCouponsOf(comparison.pointsOptions[0])) }}
+            </p>
+          </div>
+          <template v-if="comparison.pointsOptions?.length">
+            <div v-for="option in comparison.pointsOptions" :key="'points-' + option.couponId" class="coupon-option">
+              <div class="option-row">
+                <div class="option-info">
+                  <strong class="option-title">{{ option.couponName }}</strong>
+                  <p>
+                    {{ option.terms }} · 需 {{ option.pointsCost }} 积分
+                    <template v-if="option.receiveEnd"> · 截止 {{ formatDeadline(option.receiveEnd) }}</template>
+                  </p>
+                  <p v-if="!pointsShared.combo && productCouponsOf(option).length" class="combo-note">
+                    可搭配已领商品券：{{ formatProductCoupons(productCouponsOf(option)) }}
+                  </p>
+                  <div v-if="!pointsShared.pay" class="option-savings">
+                    <span>比当前省 {{ money(option.savingsFromCurrent) }}</span>
+                    <span v-if="comparison.bestOwned">比已领券最优再省 {{ money(option.savingsFromBestOwned) }}</span>
+                  </div>
+                </div>
+                <div class="option-side">
+                  <div v-if="!pointsShared.pay" class="option-pay">
+                    <span>预计应付</span>
+                    <strong>{{ money(option.amounts.finalAmount) }}</strong>
+                  </div>
+                  <RouterLink :to="{ name: 'PointsMall', query: {
+                      couponId: option.couponId,
+                      itemId: option.pointsMallItemId
+                    } }" target="_blank" rel="noopener" class="claim-link" @click="couponCenterOpened = true">去兑换</RouterLink>
+                </div>
+              </div>
+            </div>
+          </template>
+          <p v-else-if="!zeroAmountMessage" class="empty-tip">当前暂无可兑换且更省的积分商城订单券。</p>
+        </template>
+
+        <div v-if="!zeroAmountMessage" ref="aiPanelRef" class="ai-panel">
           <div class="ai-panel-head">
             <div class="ai-panel-title">
               <AiMark class="ai-badge" />
@@ -95,7 +276,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import dayjs from 'dayjs'
 import { orderApi } from '@/api/order'
 import AiMark from '@/components/AiMark.vue'
 
@@ -104,7 +286,7 @@ const props = defineProps({
   orderItems: { type: Array, required: true },
   disabled: Boolean
 })
-const emit = defineEmits(['coupon-center-return'])
+const emit = defineEmits(['coupon-center-return', 'apply-plan'])
 const visible = ref(false)
 const loading = ref(false)
 const comparison = ref(null)
@@ -113,7 +295,24 @@ const analyzing = ref(false)
 const analysisError = ref(false)
 const explanation = ref('')
 const couponCenterOpened = ref(false)
+const aiPanelRef = ref(null)
 let requestVersion = 0
+
+const scrollToAiPanel = () => {
+  nextTick(() => {
+    const panel = aiPanelRef.value
+    if (!panel) return
+    const body = panel.closest('.el-dialog__body')
+    if (!body) {
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      return
+    }
+    const bodyRect = body.getBoundingClientRect()
+    const panelRect = panel.getBoundingClientRect()
+    const target = body.scrollTop + panelRect.top - bodyRect.top - 12
+    body.scrollTo({ top: Math.max(0, target), behavior: 'smooth' })
+  })
+}
 
 const zeroAmountMessage = computed(() => {
   if (!comparison.value || Number(comparison.value.current.finalAmount) > 0) return ''
@@ -121,13 +320,66 @@ const zeroAmountMessage = computed(() => {
     ? '当前商品金额为零，商城暂不支持零元订单，请调整商品或核对促销后重新结算。'
     : '当前优惠已抵扣全部金额，商城暂不支持零元订单，请取消部分优惠券后重新结算。'
 })
-
 const currency = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' })
 const money = value => currency.format(value)
 const itemLabel = option => {
   if (!option.cartItemId) return '订单券'
   const item = props.orderItems.find(item => String(item.id) === String(option.cartItemId))
   return item?.specName ? `${option.productName} · ${item.specName}` : option.productName
+}
+const formatDeadline = value => dayjs(value).format('MM-DD HH:mm')
+const productCouponsOf = option => {
+  if (!option) return []
+  if (Array.isArray(option.productCoupons) && option.productCoupons.length) return option.productCoupons
+  return option.productCoupon ? [option.productCoupon] : []
+}
+const additionalOwnedProductCoupons = option =>
+  productCouponsOf(option).filter(use => use.userCouponId)
+const otherClaimableProductCoupons = option =>
+  productCouponsOf(option).filter(use => !use.userCouponId && use.couponId !== option.couponId)
+const formatProductCoupons = list => list
+  .map(use => use.productName ? `${use.couponName}（${use.productName}）` : use.couponName)
+  .join('、')
+const optionList = value => Array.isArray(value) ? value : []
+const sameAcross = (list, getter) => list.length > 1 && list.every(option => getter(option) === getter(list[0]))
+const orderCouponKey = option => {
+  const order = option?.orderCoupon
+  return order ? [order.userCouponId ?? '', order.couponId ?? '', order.couponName ?? '', order.terms ?? ''].join('|') : ''
+}
+const productCouponsKey = list => (list || [])
+  .map(use => [use.userCouponId ?? '', use.couponId ?? '', use.cartItemId ?? '', use.productName ?? ''].join(':'))
+  .join('|')
+const claimableShared = computed(() => {
+  const list = optionList(comparison.value?.claimableOptions)
+  const pay = sameAcross(list, option => String(option.amounts?.finalAmount ?? ''))
+  const order = sameAcross(list, orderCouponKey)
+  const owned = sameAcross(list, option => productCouponsKey(additionalOwnedProductCoupons(option)))
+  return { pay, order, owned, bundle: pay && order && owned }
+})
+const seckillShared = computed(() => {
+  const list = optionList(comparison.value?.seckillOptions)
+  return {
+    pay: sameAcross(list, option => String(option.amounts?.finalAmount ?? '')),
+    combo: sameAcross(list, option => productCouponsKey(productCouponsOf(option)))
+  }
+})
+const pointsShared = computed(() => {
+  const list = optionList(comparison.value?.pointsOptions)
+  return {
+    pay: sameAcross(list, option => String(option.amounts?.finalAmount ?? '')),
+    combo: sameAcross(list, option => productCouponsKey(productCouponsOf(option)))
+  }
+})
+const canUseBestOwned = computed(() => {
+  const best = comparison.value?.bestOwned
+  if (!best || best.sameAsCurrent || Number(best.savingsFromCurrent) <= 0) return false
+  return Boolean(productCouponsOf(best).some(use => use.userCouponId) || best.orderCoupon?.userCouponId)
+})
+const applyBestOwned = () => {
+  const best = comparison.value?.bestOwned
+  if (!best || !canUseBestOwned.value) return
+  emit('apply-plan', best)
+  visible.value = false
 }
 
 const reset = () => {
@@ -173,9 +425,15 @@ const explainComparison = async () => {
     explanation.value = data.explanation || ''
     analysisError.value = !explanation.value
   } catch {
-    if (version === requestVersion) analysisError.value = true
+    if (version === requestVersion) {
+      analysisError.value = true
+      scrollToAiPanel()
+    }
   } finally {
-    if (version === requestVersion) analyzing.value = false
+    if (version === requestVersion) {
+      analyzing.value = false
+      if (explanation.value || analysisError.value) scrollToAiPanel()
+    }
   }
 }
 
@@ -313,11 +571,108 @@ onUnmounted(() => {
   font-weight: 700;
 }
 
+.option-best-current {
+  color: #64748b;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
 .option-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+}
+
+.coupon-option--owned .option-row {
+  align-items: center;
+}
+
+.plan-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plan-part {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.plan-plus {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: -12px 0 4px 16px;
+  color: #ef4444;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.plan-plus--product {
+  color: #176aca;
+}
+
+.part-tag {
+  flex: none;
+  margin-top: 1px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.part-tag--product {
+  background: #e8f3ff;
+  color: #176aca;
+}
+
+.part-tag--order {
+  background: #fff1e6;
+  color: #c65a12;
+}
+
+.part-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.part-body strong {
+  color: #172033;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.part-body span {
+  color: #6b7c92;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.owned-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.use-btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-weight: 600;
 }
 
 .option-info {
@@ -334,12 +689,63 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
+.option-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.option-title-line .option-title {
+  display: inline;
+}
+
+.upgrade-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fff3e6;
+  color: #c25700;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.option-info p.upgrade-note {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #fff7ed;
+  color: #b45309;
+  font-size: 12px;
+}
+
 .option-info p {
   margin: 4px 0 0;
   color: #6b7c92;
   font-size: 12.5px;
   line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+.option-info p.combo-note {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f1f7ff;
+  color: #176aca;
+  font-size: 12px;
+}
+
+.order-coupon-blocked {
+  margin-top: 14px;
+  margin-bottom: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
 }
 
 .option-savings {
@@ -444,6 +850,50 @@ onUnmounted(() => {
   color: #247be5;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.section-summary {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid #dbeaff;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f5f9ff 0%, #f8fbff 100%);
+}
+
+.summary-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  color: #334a66;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.summary-main strong {
+  color: #ef4444;
+  font-size: 17px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-pill {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff1f2;
+  color: #e5484d;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.summary-sub {
+  margin: 6px 0 0;
+  color: #176aca;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .empty-tip {
@@ -557,6 +1007,10 @@ onUnmounted(() => {
     gap: 10px;
   }
 
+  .coupon-option--owned .option-row {
+    align-items: stretch;
+  }
+
   .option-side {
     flex-direction: row;
     align-items: center;
@@ -564,8 +1018,17 @@ onUnmounted(() => {
     width: 100%;
   }
 
+  .owned-side {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
   .option-pay {
     align-items: flex-start;
+  }
+
+  .owned-side .option-pay {
+    align-items: flex-end;
   }
 
   .ai-panel {

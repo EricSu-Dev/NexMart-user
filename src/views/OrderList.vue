@@ -41,6 +41,9 @@
             <div class="order-header">
               <span class="order-time">{{ order.createdAt }}</span>
               <span class="order-no">订单号：{{ order.orderNo }}</span>
+              <el-button class="ai-action order-ai-btn" @click.stop="askAi(order)">
+                <el-icon><ChatLineRound /></el-icon>问 AI 助手
+              </el-button>
               <span class="order-qty">共 {{ order.totalQuantity }} 件商品</span>
               <el-tag :type="order.statusType" effect="plain" class="order-status-tag">
                 {{ order.statusDesc }}
@@ -49,7 +52,7 @@
 
             <!-- 商品列表 -->
             <div class="order-items">
-              <div v-for="item in order.items" :key="item.id" class="order-item">
+              <div v-for="item in order.items" :key="item.id" class="order-item" :class="{ 'has-item-actions': isMultiItemCompleted(order) }">
                 <div class="item-img">
                   <el-image :src="item.coverUrl" fit="cover" style="width:100%;height:100%">
                     <template #error>
@@ -76,7 +79,7 @@
                   </div>
                 </div>
                 <!-- 多商品评价入口 -->
-                <div v-if="order.status === 4 && order.items?.length > 1" class="multi-item-review">
+                <div v-if="isMultiItemCompleted(order)" class="multi-item-review">
                   <el-button 
                     v-if="canApplyReturn(order, item)"
                     type="danger" 
@@ -122,11 +125,20 @@
 
                 <div class="item-price-qty">
                   <div class="price-container">
-                    <span class="p-price">¥{{ orderItemPrice(item) }}</span>
-                    <del v-if="isPriceReduced(orderItemPrice(item), item.price)" class="original-price">¥{{ item.price }}</del>
+                    <span v-if="showSubtotal(item)" class="price-caption">单价</span>
+                    <template v-if="isPriceReduced(orderItemPrice(item), item.price)">
+                      <div class="subtotal-row">
+                        <span class="original-subtotal">¥{{ item.price }}</span>
+                        <span class="actual-subtotal">¥{{ orderItemPrice(item) }}</span>
+                      </div>
+                    </template>
+                    <template v-else>
+                      <span class="subtotal">¥{{ orderItemPrice(item) }}</span>
+                    </template>
                   </div>
                   <span class="p-qty">x{{ item.quantity }}</span>
-                  <div class="subtotal-container">
+                  <div v-if="showSubtotal(item)" class="subtotal-container">
+                    <span class="price-caption">小计</span>
                     <template v-if="isPriceReduced(item.finalAmount, item.originalAmount)">
                       <div class="subtotal-row">
                         <span class="original-subtotal">¥{{ item.originalAmount }}</span>
@@ -136,6 +148,9 @@
                     <template v-else>
                       <span class="subtotal">¥{{ item.finalAmount ?? item.originalAmount }}</span>
                     </template>
+                    <span v-if="Number(item.couponDiscount || 0) > 0" class="subtotal-coupon" title="商品券优惠">
+                      <el-icon><Ticket /></el-icon>-¥{{ formatCouponDiscount(item.couponDiscount) }}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -313,7 +328,7 @@
 import { isPriceReduced } from '@/utils/price'
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { Picture, Search, Clock } from '@element-plus/icons-vue'
+import { Picture, Search, Clock, ChatLineRound } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, ElDialog, ElInput, ElUpload, ElButton, ElForm, ElFormItem } from 'element-plus'
 import { orderApi } from '@/api/order'
 import { paymentApi } from '@/api/payment'
@@ -322,6 +337,21 @@ import { useUserStore } from '@/stores/user'
 const router = useRouter()
 const route = useRoute()
 const orderItemPrice = item => item.seckillPrice ?? item.promotionalPrice ?? item.actualPrice ?? item.discountedPrice ?? item.price
+const isMultiItemCompleted = (order) => order?.status === 4 && order.items?.length > 1
+const formatCouponDiscount = (value) => {
+  const num = Number(value || 0)
+  if (!Number.isFinite(num) || num <= 0) return ''
+  return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
+}
+const showSubtotal = (item) => {
+  if (Number(item.quantity) > 1) return true
+  const unitActual = Number(orderItemPrice(item))
+  const unitOriginal = Number(item.price)
+  const subtotalActual = Number(item.finalAmount ?? item.originalAmount)
+  const subtotalOriginal = Number(item.originalAmount ?? item.price)
+  if (![unitActual, unitOriginal, subtotalActual, subtotalOriginal].every(Number.isFinite)) return true
+  return Math.abs(unitActual - subtotalActual) > 0.005 || Math.abs(unitOriginal - subtotalOriginal) > 0.005
+}
 const userStore = useUserStore()
 
 const activeTab = ref('all')
@@ -560,6 +590,10 @@ const handleViewOrderReviews = (order) => {
   }
 }
 
+const askAi = (order) => {
+  router.push({ name: 'AIAssistant', query: { orderId: order.id } })
+}
+
 // 与后端一致：完成后七天内可申请退货。
 const canApplyReturn = (order, item) => {
   if (item.returnOrder && item.returnOrder.status !== 5) return false
@@ -757,20 +791,27 @@ watch(activeTab, () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 28px;
   border-bottom: 2px solid var(--border-color-lighter);
   margin-bottom: 0;
   padding-bottom: 16px;
 }
 
 .tab-items {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
-  gap: 40px;
+  justify-content: space-between;
+  gap: 16px 24px;
 }
 
 .search-container {
   display: flex;
+  flex: none;
   gap: 12px;
   align-items: center;
+  margin-left: auto;
 }
 
 .tab-item {
@@ -807,85 +848,124 @@ watch(activeTab, () => {
 .orders-list {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 18px;
+  margin-top: 20px;
 }
 
 .order-card {
-  border: 1px solid var(--border-color-lighter);
-  border-radius: var(--border-radius-base);
-  transition: var(--transition-base);
+  border: 1px solid #e6ecf5;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .order-card:hover {
-  border-color: var(--border-color-light);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.03);
+  border-color: #cddff5;
+  box-shadow: 0 8px 22px rgba(31, 58, 95, 0.07);
 }
 
 .order-header {
   display: flex;
   align-items: center;
-  padding: 16px 24px;
-  background: #fdfdfd;
-  border-bottom: 1px solid var(--border-color-lighter);
-  color: var(--text-secondary);
-  font-size: 14px;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 13px 22px;
+  background: #f8fafd;
+  border-bottom: 1px solid #edf2f8;
+  color: #75869a;
+  font-size: 13px;
 }
 
 .order-time {
-  margin-right: 24px;
-  font-weight: 500;
-  color: var(--text-primary);
+  font-weight: 600;
+  color: #2b3d52;
+  font-variant-numeric: tabular-nums;
 }
 
 .order-no {
-  margin-right: 24px;
+  color: #7b8a9d;
+}
+
+.order-ai-btn {
+  flex: none;
+  height: 30px;
+  margin-left: 32px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 .order-qty {
-  margin-right: auto;
-  color: var(--text-secondary);
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #edf3fa;
+  color: #5e7187;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .order-status-tag {
+  flex: none;
   font-weight: 600;
 }
 
 .order-items {
-  padding: 16px 24px;
+  padding: 4px 22px;
 }
 
 .order-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 20px;
+  column-gap: 16px;
+  row-gap: 8px;
   padding: 16px 0;
-  border-bottom: 1px dashed var(--border-color-lighter);
+  border-bottom: 1px dashed #e7edf5;
 }
 .order-item:last-child {
   border-bottom: none;
-  padding-bottom: 0;
+}
+
+.order-item.has-item-actions .item-img,
+.order-item.has-item-actions .item-info {
+  grid-row: 1 / span 2;
+}
+
+.order-item.has-item-actions .multi-item-review {
+  grid-column: 3 / -1;
+  justify-content: flex-end;
 }
 
 .item-img {
+  grid-column: 1;
+  grid-row: 1;
   width: 80px;
   height: 80px;
-  border-radius: 6px;
+  border-radius: 10px;
+  border: 1px solid #eef1f6;
+  background: #f5f7fa;
+  overflow: hidden;
   flex-shrink: 0;
 }
 
 .item-info {
-  flex: 1;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  align-self: center;
 }
 
 .item-name {
   font-size: 15px;
-  color: var(--text-primary);
-  margin: 8px 0;
-  line-height: 1.4;
+  font-weight: 600;
+  color: #24364b;
+  margin: 4px 0 6px;
+  line-height: 1.45;
 }
 
 .promotion-tag {
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   display: inline-block;
   vertical-align: middle;
   line-height: 20px;
@@ -926,9 +1006,12 @@ watch(activeTab, () => {
 .total-info {
   display: flex;
   align-items: center;
-  gap: 16px;
   flex-wrap: wrap;
-  font-size: 14px;
+  gap: 8px 14px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: #65768a;
 }
 
 .item-discount-hint {
@@ -951,15 +1034,18 @@ watch(activeTab, () => {
 
 .discount-tags {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .discount-item {
   display: inline-block;
   font-size: 11px;
-  padding: 1px 10px;
-  border-radius: 4px;
+  line-height: 1.5;
+  padding: 2px 9px;
+  border-radius: 6px;
   width: fit-content;
   font-weight: 500;
 }
@@ -983,16 +1069,40 @@ watch(activeTab, () => {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  margin-left: auto;
+  margin-left: 0;
+  flex: none;
 }
 
 .item-price-qty {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  align-self: center;
   text-align: right;
-  min-width: 150px;
+  min-width: 120px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
+}
+
+.item-price-qty .price-container,
+.item-price-qty .subtotal-container {
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.item-price-qty .price-container {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.price-caption {
+  flex: none;
+  font-size: 11px;
+  color: #8a98a8;
+  line-height: 1.4;
 }
 
 .subtotal-container {
@@ -1006,6 +1116,24 @@ watch(activeTab, () => {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.subtotal-coupon {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f4f0ff;
+  color: #7d56f6;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.subtotal-coupon .el-icon {
+  font-size: 11px;
 }
 
 .actual-subtotal {
@@ -1032,11 +1160,6 @@ watch(activeTab, () => {
   margin: 0;
 }
 
-.item-price-qty {
-  text-align: right;
-  min-width: 100px;
-}
-
 .p-price {
   display: block;
   font-size: 15px;
@@ -1055,33 +1178,32 @@ watch(activeTab, () => {
 }
 
 .multi-item-review {
+  grid-column: 2 / -1;
+  grid-row: 2;
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .order-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 24px;
-  background: #fdfdfd;
-  border-top: 1px solid var(--border-color-lighter);
-}
-
-.total-info {
-  font-size: 14px;
-  color: var(--text-regular);
-}
-
-.total-info span {
-  font-weight: 600;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 14px 22px;
+  background: #fafbfd;
+  border-top: 1px solid #edf2f8;
 }
 
 .final-pay {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
+  margin-left: 0;
+  flex: none;
 }
 
 .final-pay .price-container {
@@ -1090,10 +1212,13 @@ watch(activeTab, () => {
   align-items: baseline;
 }
 
-.final-pay .actual-price {
-  font-size: 20px !important;
+.final-pay .actual-price,
+.final-pay .p-price {
+  font-size: 20px;
+  line-height: 1.2;
   color: var(--danger-color);
   font-weight: 700;
+  margin: 0;
 }
 
 .final-pay .original-price {
@@ -1105,7 +1230,15 @@ watch(activeTab, () => {
 .order-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.order-actions .el-button,
+.multi-item-review .el-button {
+  margin-left: 0;
 }
 
 .countdown-wrapper {
@@ -1146,25 +1279,52 @@ watch(activeTab, () => {
   .orders-page .page-container { padding: 14px 10px; }
   .orders-sticky { padding-bottom: 12px; }
   .tabs-header { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 0; padding-bottom: 12px; }
-  .tab-items { overflow-x: auto; gap: 16px; }
+  .tab-items { justify-content: flex-start; overflow-x: auto; gap: 16px; }
   .tab-item { flex: none; white-space: nowrap; font-size: 14px; padding: 4px 0 10px; }
-  .search-container { gap: 8px; }
+  .search-container { gap: 8px; margin-left: 0; }
   .search-container .el-input { max-width: none !important; }
   .search-container .el-button { height: 32px; padding-inline: 16px; }
-  .orders-list { gap: 12px; }
-  .order-header { display: grid; grid-template-columns: 1fr auto; gap: 4px; padding: 10px; font-size: 12px; }
-  .order-time, .order-no { margin: 0; overflow-wrap: anywhere; }
-  .order-no { grid-area: 2 / 1; }
-  .order-status-tag { grid-area: 1 / 2; justify-self: end; }
+  .orders-list { gap: 12px; margin-top: 12px; }
+  .order-card { border-radius: 12px; }
+  .order-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "time status"
+      "no no"
+      "qty ai";
+    gap: 4px 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .order-time { grid-area: time; }
+  .order-status-tag { grid-area: status; justify-self: end; }
+  .order-no { grid-area: no; margin: 0; overflow-wrap: anywhere; }
+  .order-qty { grid-area: qty; justify-self: start; margin: 0; }
+  .order-ai-btn { grid-area: ai; justify-self: end; margin: 0; height: 28px; padding-inline: 10px; font-size: 12px; }
   .order-items { padding: 0 10px 12px; }
-  .order-item { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 8px; }
-  .item-img { width: 58px; height: 58px; }
-  .item-info, .item-price-qty { min-width: 0; overflow-wrap: anywhere; }
-  .item-price-qty { grid-area: 1 / 3; }
-  .multi-item-review { grid-column: 1 / -1; }
-  .order-footer { padding: 10px; }
-  .order-footer, .order-actions, .multi-item-review, .total-info, .discount-tags { flex-wrap: wrap; gap: 8px; }
-  .order-actions, .multi-item-review { justify-content: flex-end; margin-left: auto; }
+  .order-item {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 12px 0;
+  }
+  .item-img { grid-column: 1; grid-row: 1; width: 58px; height: 58px; border-radius: 8px; }
+  .item-info { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+  .item-price-qty { grid-column: 3; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+  .order-item.has-item-actions .item-img,
+  .order-item.has-item-actions .item-info { grid-row: 1; }
+  .multi-item-review { grid-column: 1 / -1; grid-row: auto; justify-content: flex-end; }
+  .order-item.has-item-actions .multi-item-review { grid-column: 1 / -1; justify-content: flex-end; }
+  .order-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+  .total-info { gap: 8px 12px; }
+  .order-footer, .order-actions, .multi-item-review, .total-info, .discount-tags { flex-wrap: wrap; }
+  .order-actions { justify-content: flex-end; margin-left: 0; }
   .order-card .el-button { margin: 0; padding-inline: 10px; }
 }
 </style>

@@ -401,7 +401,7 @@
 <script setup>
 import { isPriceReduced } from '@/utils/price'
 import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Loading, ChatDotRound, Plus, Picture, Goods, Document, Search } from '@element-plus/icons-vue'
 import { customerServiceApi } from '@/api/customerService'
@@ -411,6 +411,7 @@ import { categoryApi } from '@/api/category'
 import { useUserStore } from '@/stores/user'
 import { useCustomerServiceStore } from '@/stores/customerService'
 
+const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const csStore = useCustomerServiceStore()
@@ -1192,7 +1193,7 @@ const sendOrderMessage = (order) => {
 onMounted(() => {
   if (!userStore.isLoggedIn) {
     loading.value = false
-    ElMessage.warning('请先登录')
+    router.replace({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
   csStore.setChatActive(true)

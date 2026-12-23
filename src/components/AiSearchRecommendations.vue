@@ -34,6 +34,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { searchApi } from '@/api/search'
+import { aiSearchErrorMessage } from '@/utils/aiSearchError'
 
 const props = defineProps({
   question: { type: String, required: true },
@@ -63,9 +64,9 @@ async function recommend() {
     const { data } = await searchApi.getAiRecommendations({ question, filters, page, pageSize, visibleIds })
     picks.value = data.picks
     notice.value = data.notice || (data.picks.length ? '' : '这页暂无合适的推荐，可以试试其他筛选条件。')
-  } catch {
+  } catch (err) {
     picks.value = []
-    notice.value = '暂时无法挑选商品，可以稍后重试。'
+    notice.value = aiSearchErrorMessage(err, 'recommend')
   } finally {
     loading.value = false
   }

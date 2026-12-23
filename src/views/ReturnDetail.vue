@@ -48,53 +48,55 @@
             </div>
           </div>
 
-          <!-- 退款说明 -->
-          <el-card class="info-card">
-            <template #header><span class="card-title">退款说明</span></template>
-            <div class="info-item">
-              <span class="label">退款原因</span>
-              <span class="value">{{ returnOrder.reason || '无' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="label">预期退款金额</span>
-              <span class="value refund-amount">¥{{ returnOrder.expectedRefundAmount }}</span>
-            </div>
-          </el-card>
-
-          <!-- 商品详情样式重选 -->
-          <el-card class="product-card" v-if="orderItem">
-            <template #header><span class="card-title">商品详情</span></template>
-            <div class="product-item-wrap">
-              <div class="product-main">
-                <el-image :src="orderItem.coverUrl" fit="cover" class="product-img">
-                  <template #error>
-                    <div class="img-placeholder"><el-icon><Picture /></el-icon></div>
-                  </template>
-                </el-image>
-                <div class="product-content">
-                  <p class="product-name">{{ orderItem.productName }}</p>
-                  <p class="product-spec" v-if="orderItem.specName">规格：{{ orderItem.specName }}</p>
-                </div>
+          <div class="detail-grid" :class="{ 'is-single': !orderItem }">
+            <!-- 退款说明 -->
+            <el-card class="info-card">
+              <template #header><span class="card-title">退款说明</span></template>
+              <div class="info-item">
+                <span class="label">退款原因</span>
+                <span class="value">{{ returnOrder.reason || '无' }}</span>
               </div>
-              
-              <div class="product-pricing">
-                <div class="unit-price">
-                  <span class="actual">¥{{ orderItem.promotionalPrice || orderItem.price }}</span>
-                  <span class="original" v-if="orderItem.promotionalPrice && orderItem.promotionalPrice !== orderItem.price">¥{{ orderItem.price }}</span>
+              <div class="info-item">
+                <span class="label">预期退款金额</span>
+                <span class="value refund-amount">¥{{ returnOrder.expectedRefundAmount }}</span>
+              </div>
+            </el-card>
+
+            <!-- 商品详情样式重选 -->
+            <el-card class="product-card" v-if="orderItem">
+              <template #header><span class="card-title">商品详情</span></template>
+              <div class="product-item-wrap">
+                <div class="product-main">
+                  <el-image :src="orderItem.coverUrl" fit="cover" class="product-img">
+                    <template #error>
+                      <div class="img-placeholder"><el-icon><Picture /></el-icon></div>
+                    </template>
+                  </el-image>
+                  <div class="product-content">
+                    <p class="product-name">{{ orderItem.productName }}</p>
+                    <p class="product-spec" v-if="orderItem.specName">规格：{{ orderItem.specName }}</p>
+                  </div>
                 </div>
-                <div class="quantity">× {{ orderItem.quantity }}</div>
-                <div class="subtotal-box">
-                  <span v-if="Number(orderItem.couponDiscount || 0) > 0" class="mini-coupon-tag">
-                    <el-icon><Ticket /></el-icon> 商品券优惠 -¥{{ Number(orderItem.couponDiscount).toFixed(2) }}
-                  </span>
-                  <div class="final-amt">
-                    <span class="actual">¥{{ orderItem.finalAmount }}</span>
-                    <span class="original" v-if="orderItem.finalAmount !== orderItem.originalAmount">¥{{ orderItem.originalAmount }}</span>
+
+                <div class="product-pricing">
+                  <div class="unit-price">
+                    <span class="actual">¥{{ orderItem.promotionalPrice || orderItem.price }}</span>
+                    <span class="original" v-if="orderItem.promotionalPrice && orderItem.promotionalPrice !== orderItem.price">¥{{ orderItem.price }}</span>
+                  </div>
+                  <div class="quantity">× {{ orderItem.quantity }}</div>
+                  <div class="subtotal-box">
+                    <span v-if="Number(orderItem.couponDiscount || 0) > 0" class="mini-coupon-tag">
+                      <el-icon><Ticket /></el-icon> 商品券优惠 -¥{{ Number(orderItem.couponDiscount).toFixed(2) }}
+                    </span>
+                    <div class="final-amt">
+                      <span class="actual">¥{{ orderItem.finalAmount }}</span>
+                      <span class="original" v-if="orderItem.finalAmount !== orderItem.originalAmount">¥{{ orderItem.originalAmount }}</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </el-card>
+            </el-card>
+          </div>
 
           <!-- 凭证图片 -->
           <el-card class="images-card">
@@ -302,6 +304,38 @@ onMounted(() => {
   box-shadow: 0 2px 12px rgba(0,0,0,0.04);
 }
 
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 20px;
+  align-items: stretch;
+  margin-bottom: 20px;
+}
+
+.detail-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.detail-grid .info-card,
+.detail-grid .product-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin-bottom: 0;
+}
+
+.detail-grid .info-card :deep(.el-card__body),
+.detail-grid .product-card :deep(.el-card__body) {
+  flex: 1;
+  box-sizing: border-box;
+}
+
+.detail-grid .info-card :deep(.el-card__body) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .card-title {
   font-weight: 700;
   font-size: 16px;
@@ -313,6 +347,9 @@ onMounted(() => {
   display: flex;
   margin-bottom: 12px;
   font-size: 14px;
+}
+.info-item:last-child {
+  margin-bottom: 0;
 }
 .info-item .label {
   width: 100px;
@@ -326,12 +363,16 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
+  height: 100%;
 }
 
 .product-main {
   display: flex;
   gap: 16px;
   align-items: center;
+  flex: 1;
+  min-width: 0;
 }
 
 .product-img {
@@ -359,7 +400,8 @@ onMounted(() => {
 
 .product-pricing {
   text-align: right;
-  min-width: 200px;
+  min-width: 170px;
+  flex: none;
 }
 
 .unit-price {
@@ -427,9 +469,13 @@ onMounted(() => {
 .no-images { color: #909399; font-size: 14px; padding: 10px 0; }
 
 @media (max-width: 900px) {
+  .detail-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+  .detail-grid .info-card :deep(.el-card__body),
+  .detail-grid .product-card :deep(.el-card__body) { height: auto; }
+  .detail-grid .info-card :deep(.el-card__body) { display: block; }
   .header-banner, .meta-list, .product-item-wrap, .image-list { flex-wrap: wrap; gap: 10px; }
-  .header-banner { padding: 14px; }
-  .product-main { gap: 10px; }
+  .header-banner { padding: 14px; gap: 10px; }
+  .product-main { gap: 10px; flex: 1 1 100%; }
   .product-img { width: 64px; height: 64px; flex: none; }
   .product-pricing { min-width: 0; margin-left: auto; }
   .product-content, .info-item, .meta-list { overflow-wrap: anywhere; }

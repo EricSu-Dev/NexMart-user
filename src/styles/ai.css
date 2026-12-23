@@ -49,6 +49,7 @@
   flex-direction: column;
   color: var(--ai-ink);
 }
+.el-dialog.ai-dialog.is-align-center { margin: auto; }
 .ai-dialog .el-dialog__title { font-weight: 600; color: var(--ai-ink); }
 .ai-dialog .el-dialog__body { overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; }
 .ai-dialog .el-dialog__footer { padding-top: 18px; }

@@ -26,6 +26,9 @@
       <div v-if="plan && conditionLabels.length" class="conditions" aria-label="生效的筛选条件">
         <span v-for="condition in conditionLabels" :key="condition">{{ condition }}</span>
       </div>
+      <ul v-if="plan && unsupportedNotices.length" class="unsupported-notices" role="status" aria-label="未生效的筛选要求">
+        <li v-for="notice in unsupportedNotices" :key="notice.key">{{ notice.message }}</li>
+      </ul>
       <p class="price-policy">按当前促销价筛选，无促销按标价，不含个人优惠券。</p>
       <p v-if="plan?.filters?.sortBy === 'sales'" class="price-policy">销量排序使用演示销量，包含模拟历史数据，不代表真实成交。</p>
       <div v-if="!plan && !error && !interpreting && examples.length" class="examples" aria-label="搜索示例">
@@ -99,6 +102,8 @@ import { useUserStore } from '@/stores/user'
 import AiSearchRecommendations from '@/components/AiSearchRecommendations.vue'
 import AiMark from '@/components/AiMark.vue'
 import ProductImage from '@/components/ProductImage.vue'
+import { aiSearchErrorMessage } from '@/utils/aiSearchError'
+import { normalizeUnsupported, unsupportedHints } from '@/utils/aiSearchUnsupported'
 
 const route = useRoute()
 const router = useRouter()
@@ -128,6 +133,9 @@ const total = ref(0)
 const currentPage = ref(1)
 const recommendationVersion = ref(0)
 const pageSize = 12
+let requestSeq = 0
+
+const unsupportedNotices = computed(() => normalizeUnsupported(plan.value?.unsupported))
 
 const conditionLabels = computed(() => {
   const filters = plan.value?.filters
@@ -154,7 +162,10 @@ const emptyDescription = computed(() => {
 })
 
 async function fetchProducts(filters, page) {
-  const res = await productApi.getPage({ ...filters, current: page, size: pageSize, usePromotionPrice: true })
+  const res = await productApi.getPage(
+    { ...filters, current: page, size: pageSize, usePromotionPrice: true },
+    { silent: true }
+  )
   return res.data
 }
 
@@ -179,18 +190,29 @@ async function submit() {
     return
   }
 
+  const seq = ++requestSeq
+  let stage = 'interpret'
   interpreting.value = true
   try {
-    const res = await searchApi.getAiProductFilters(text, plan.value?.filters ?? null)
+    const previous = plan.value?.filters ?? null
+    const previousUnsupported = previous ? unsupportedHints(plan.value) : null
+    const res = await searchApi.getAiProductFilters(text, previous, previousUnsupported)
+    if (seq !== requestSeq) return
+    if (!res?.data?.filters) throw new Error('invalid response')
+    stage = 'products'
     const data = await fetchProducts(res.data.filters, 1)
+    if (seq !== requestSeq) return
     plan.value = res.data
     appliedQuestion.value = text
     displayPage(data, 1)
+    error.value = ''
     if (question.value.trim() === text) question.value = ''
-  } catch {
-    error.value = '这次搜索未完成。可以调整描述后重试，也可以用普通搜索。'
+  } catch (err) {
+    if (seq !== requestSeq) return
+    const message = aiSearchErrorMessage(err, stage === 'products' ? 'products' : 'interpret')
+    error.value = plan.value ? `${message} 下方仍显示上次成功的结果。` : message
   } finally {
-    interpreting.value = false
+    if (seq === requestSeq) interpreting.value = false
   }
 }
 
@@ -200,17 +222,20 @@ function resolveLastPage(totalCount) {
 
 async function loadPage(page) {
   if (!plan.value || page === currentPage.value || interpreting.value || paging.value) return
+  const seq = requestSeq
   paging.value = true
   error.value = ''
   try {
     const filters = plan.value.filters
     let data = await fetchProducts(filters, page)
+    if (seq !== requestSeq) return
     let targetPage = page
     const initialTotal = Number(data?.total ?? 0)
     const initialLastPage = resolveLastPage(initialTotal)
     if (initialTotal > 0 && page > initialLastPage) {
       targetPage = initialLastPage
       data = await fetchProducts(filters, targetPage)
+      if (seq !== requestSeq) return
     }
     const finalTotal = Number(data?.total ?? 0)
     if (finalTotal === 0) {
@@ -222,14 +247,18 @@ async function loadPage(page) {
       return
     }
     displayPage(data, targetPage)
-  } catch {
-    error.value = '这一页加载失败，请重试。'
+  } catch (err) {
+    if (seq !== requestSeq) return
+    error.value = aiSearchErrorMessage(err, 'paging')
   } finally {
-    paging.value = false
+    if (seq === requestSeq) paging.value = false
   }
 }
 
 function clearSearch() {
+  requestSeq++
+  interpreting.value = false
+  paging.value = false
   plan.value = null
   question.value = ''
   appliedQuestion.value = ''
@@ -275,7 +304,7 @@ onUnmounted(() => { mounted = false })
 .search-links .el-icon { margin-right: 4px; }
 .back-link { color: var(--ai-muted); font-size: 14px; text-decoration: none; gap: 5px; }
 .back-link:hover { color: var(--ai-blue); }
-.search-heading > :is(p, .examples, .conditions, .query-form) { grid-column: 1 / -1; }
+.search-heading > :is(p, .examples, .conditions, .unsupported-notices, .query-form) { grid-column: 1 / -1; }
 .search-heading p { margin: 10px 0 0; color: var(--ai-muted); font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
 .search-heading .price-policy { margin-top: 8px; font-size: 12px; }
 .query-form {
@@ -309,6 +338,23 @@ onUnmounted(() => { mounted = false })
 .conditions { margin-top: 12px; color: #415b78; overflow-wrap: anywhere; }
 .conditions span + span { border-left: 1px solid #cedbe9; padding-left: 10px; }
 .conditions span:first-child { font-weight: 600; }
+.unsupported-notices {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  list-style: none;
+  border: 1px solid #f0d7ab;
+  border-radius: 8px;
+  background: #fff8eb;
+  color: #8a4b08;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 960px) {
+  .compact .unsupported-notices { grid-column: 2 / -1; }
+}
 @media (min-width: 960px) {
   .search-heading.compact {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -399,6 +445,7 @@ onUnmounted(() => { mounted = false })
   .query-form :deep(.el-input__wrapper) { padding: 0 6px; }
   .query-form :deep(.el-button) { padding: 0 11px; }
   .conditions { margin: 0; gap: 6px 10px; }
+  .unsupported-notices { margin-top: 8px; padding: 8px 10px; font-size: 12px; }
   .results { margin-top: 16px; gap: 10px; }
   .results h2 { font-size: 17px; }
   .results h2 span { font-size: 13px; }

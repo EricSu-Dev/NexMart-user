@@ -23,14 +23,10 @@
               <span v-if="order.status === 4 && order.completeTime">完成时间：{{ order.completeTime }}</span>
             </div>
           </div>
-          <div class="status-actions">
+          <div v-if="order.status === 1 || order.status === 3" class="status-actions">
             <el-button v-if="order.status === 1 && order.payStatus === 0" type="primary" @click="handlePay">去支付</el-button>
             <el-button v-if="order.status === 1" plain @click="handleCancel">取消订单</el-button>
             <el-button v-if="order.status === 3" type="success" plain @click="handleConfirm">确认收货</el-button>
-            <el-button class="ai-action"
-              @click="router.push({ name: 'AIAssistant', query: { orderId: order.id } })">
-              <el-icon><ChatLineRound /></el-icon>问 AI 助手
-            </el-button>
           </div>
         </el-card>
 

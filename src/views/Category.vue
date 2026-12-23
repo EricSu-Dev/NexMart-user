@@ -201,7 +201,7 @@ const categoriesLoading = ref(true)
 const selectedCategory = ref(null)
 const products = ref([])
 const total = ref(0)
-const currentPage = ref(1)
+const currentPage = ref(readInitialPage())
 const PAGE_SIZE = 24
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const contentAreaRef = ref(null)
@@ -212,16 +212,16 @@ const specProduct = ref(null)
 const selectedSpecId = ref(null)
 const specQuantity = ref(1)
 
-// 搜索和筛选相关
-const keyword = ref('')
-const minPrice = ref('')
-const maxPrice = ref('')
-const sortBy = ref('')
-const sortOrder = ref('desc')
+// 搜索和筛选相关（从地址栏恢复，返回本页时保留状态）
+const keyword = ref(readInitialKeyword())
+const minPrice = ref(readInitialPrice('minPrice'))
+const maxPrice = ref(readInitialPrice('maxPrice'))
+const sortBy = ref(readInitialSortBy())
+const sortOrder = ref(readInitialSortOrder())
 const sortOptions = [
   { label: '价格', value: 'price' },
   { label: '销量', value: 'sales' },
-  { label: '新品', value: 'created_at' }
+  { label: '新品', value: 'time' }
 ]
 const hasActiveFilters = computed(() =>
   keyword.value.trim() !== '' || minPrice.value !== '' || maxPrice.value !== ''
@@ -245,6 +245,7 @@ const loadCategories = async () => {
     } else {
       selectedCategory.value = ALL_CATEGORY
     }
+    loadProducts()
   } catch (error) {
     categoryError.value = error.response?.status || -1
   } finally {
@@ -252,19 +253,79 @@ const loadCategories = async () => {
   }
 }
 
-const normalizePrice = (value) => {
+function queryValue(value) {
+  return Array.isArray(value) ? value[0] : value
+}
+
+function normalizePrice(value) {
   const text = String(value ?? '').trim()
   if (text === '') return ''
   const num = Number(text)
   return Number.isFinite(num) && num >= 0 ? String(num) : ''
 }
 
+function readInitialKeyword() {
+  return String(queryValue(route.query.keyword) ?? '').trim()
+}
+
+function readInitialPrice(key) {
+  return normalizePrice(queryValue(route.query[key]))
+}
+
+function readInitialSortBy() {
+  const value = String(queryValue(route.query.sortBy) ?? '')
+  if (value === 'created_at') return 'time'
+  return ['price', 'sales', 'time'].includes(value) ? value : 'sales'
+}
+
+function readInitialSortOrder() {
+  return queryValue(route.query.sortOrder) === 'asc' ? 'asc' : 'desc'
+}
+
+function readInitialPage() {
+  const value = Number(queryValue(route.query.page))
+  return Number.isInteger(value) && value > 0 ? value : 1
+}
+
 const buildQueryKey = () =>
   [keyword.value.trim(), normalizePrice(minPrice.value), normalizePrice(maxPrice.value)].join('|')
+
+const buildRouteQuery = () => {
+  const query = {}
+  if (selectedCategory.value && selectedCategory.value.id !== ALL_CATEGORY.id) {
+    query.id = String(selectedCategory.value.id)
+  }
+  const trimmedKeyword = keyword.value.trim()
+  if (trimmedKeyword) query.keyword = trimmedKeyword
+  const min = normalizePrice(minPrice.value)
+  const max = normalizePrice(maxPrice.value)
+  if (min !== '') query.minPrice = min
+  if (max !== '') query.maxPrice = max
+  if (sortBy.value && !(sortBy.value === 'sales' && sortOrder.value === 'desc')) {
+    query.sortBy = sortBy.value
+    query.sortOrder = sortOrder.value
+  }
+  if (currentPage.value > 1) query.page = String(currentPage.value)
+  return query
+}
+
+const querySignature = (query) =>
+  Object.keys(query).sort().map(key => `${key}=${query[key]}`).join('&')
+
+const syncRouteQuery = () => {
+  if (route.path !== '/category') return
+  const query = buildRouteQuery()
+  const currentQuery = Object.fromEntries(
+    Object.entries(route.query).map(([key, value]) => [key, String(queryValue(value) ?? '')])
+  )
+  if (querySignature(query) === querySignature(currentQuery)) return
+  router.replace({ path: '/category', query }).catch(() => {})
+}
 
 const loadProducts = async (resetPage = false) => {
   if (!selectedCategory.value) return
   if (resetPage) currentPage.value = 1
+  syncRouteQuery()
   const seq = ++productRequestSeq
   lastQueryKey = buildQueryKey()
   loading.value = true
@@ -450,8 +511,8 @@ watch([minPrice, maxPrice], () => scheduleApply(650))
 
 const toggleSort = (field) => {
   if (field === '') {
-    // 默认排序
-    sortBy.value = ''
+    // 默认按销量降序
+    sortBy.value = 'sales'
     sortOrder.value = 'desc'
   } else if (sortBy.value === field) {
     // 切换当前排序的升序降序
@@ -467,18 +528,8 @@ const toggleSort = (field) => {
 const selectCategory = (category) => {
   if (selectedCategory.value?.id === category.id) return
   selectedCategory.value = category
+  loadProducts(true)
 }
-
-watch(selectedCategory, (newCategory) => {
-  if (newCategory) {
-    // 更新路由参数，保持当前分类（全部商品不带 id）
-    router.push({
-      path: '/category',
-      query: newCategory.id === ALL_CATEGORY.id ? {} : { id: newCategory.id }
-    })
-    loadProducts(true)
-  }
-})
 
 onMounted(() => {
   loadCategories()

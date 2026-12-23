@@ -63,7 +63,7 @@
           </el-form-item>
         </el-form>
       </el-card>
-      <el-dialog class="ai-dialog" v-model="showDraftPreview" title="预览 AI 评价" width="min(540px, calc(100% - 32px))" append-to-body>
+      <el-dialog class="ai-dialog" v-model="showDraftPreview" title="预览 AI 评价" width="min(540px, calc(100% - 32px))" append-to-body align-center>
         <section class="draft-preview">
           <h3>{{ generatedRating }} 星评价草稿</h3>
           <p>{{ generatedDraft }}</p>
