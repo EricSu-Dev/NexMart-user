@@ -158,7 +158,7 @@
                 <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
                 <p v-if="item.discountedPrice != null && Number(item.discountedPrice) < Number(item.price)" class="original-price-small">¥{{ item.price }}</p>
               </div>
-              <p class="item-sales" v-if="item.sales">已售 {{ item.sales }}</p>
+              <p class="item-sales" v-if="item.sales">演示销量 {{ item.sales }} 件</p>
             </div>
           </div>
         </div>
@@ -182,7 +182,7 @@
                 <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
                 <p v-if="item.discountedPrice != null && Number(item.discountedPrice) < Number(item.price)" class="original-price-small">¥{{ item.price }}</p>
               </div>
-              <p class="item-sales" v-if="item.sales">已售 {{ item.sales }}</p>
+              <p class="item-sales" v-if="item.sales">演示销量 {{ item.sales }} 件</p>
             </div>
           </div>
         </div>
@@ -207,7 +207,7 @@
                 <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
                 <p v-if="item.discountedPrice != null && Number(item.discountedPrice) < Number(item.price)" class="original-price-small">¥{{ item.price }}</p>
               </div>
-              <p class="item-sales" v-if="item.sales">已售 {{ item.sales }}</p>
+              <p class="item-sales" v-if="item.sales">演示销量 {{ item.sales }} 件</p>
             </div>
             <p v-if="item.stock != null" class="item-stock">{{ item.stock > 0 ? '有货' : '暂时缺货' }}</p>
             <HomeRecommendationReason v-if="userStore.isLoggedIn" :key="homeIdentityVersion + ':' + item.id"

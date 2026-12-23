@@ -707,7 +707,7 @@ watch(activeTab, () => {
 }
 
 .page-container {
-  max-width: 1000px;
+  max-width: 1200px;
   margin: 0 auto;
   background: var(--bg-white);
   border-radius: var(--border-radius-large);
@@ -729,35 +729,27 @@ watch(activeTab, () => {
 .page-title {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
+  justify-content: flex-start;
+  gap: 10px;
   font-size: 24px;
-  color: var(--text-primary);
-  margin: 0 0 30px;
+  color: #172033;
+  margin: 0 0 20px;
   font-weight: 800;
-  letter-spacing: 3px;
-  text-align: center;
+  letter-spacing: -0.3px;
+  text-align: left;
 }
 
 .page-title span {
-  color: #2f80ed;
-}
-
-.page-title::before,
-.page-title::after {
-  content: '';
-  flex: none;
-  width: 48px;
-  height: 3px;
-  border-radius: 3px;
+  color: #172033;
 }
 
 .page-title::before {
-  background: linear-gradient(90deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
-}
-
-.page-title::after {
-  background: linear-gradient(270deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4aa3ff, #1677ff);
 }
 
 /* Tabs */

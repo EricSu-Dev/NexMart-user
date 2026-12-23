@@ -27,6 +27,7 @@
         <span v-for="condition in conditionLabels" :key="condition">{{ condition }}</span>
       </div>
       <p class="price-policy">按当前促销价筛选，无促销按标价，不含个人优惠券。</p>
+      <p v-if="plan?.filters?.sortBy === 'sales'" class="price-policy">销量排序使用演示销量，包含模拟历史数据，不代表真实成交。</p>
       <div v-if="!plan && !error && !interpreting && examples.length" class="examples" aria-label="搜索示例">
         <span>试试这样搜</span>
         <button v-for="example in examples" :key="example" type="button" @click="question = example">

@@ -1,7 +1,12 @@
 <template>
   <div class="cart-page">
     <div class="page-container">
-      <h2 class="page-title"><span>购物车</span></h2>
+      <div class="cart-heading">
+        <div>
+          <h1>购物车</h1>
+          <p>{{ cartItems.length ? '共 ' + cartItems.length + ' 件商品，勾选后可合并结算' : '选购心仪商品后，可在这里统一结算' }}</p>
+        </div>
+      </div>
 
       <div v-loading="loading">
         <template v-if="cartItems.length > 0">
@@ -95,7 +100,7 @@
               <div class="price-summary">
                 <span class="label">合计:</span>
                 <div class="price-container">
-                <span class="total-price">¥{{ totalPrice }}</span>
+                <span class="total-price" :class="{ 'is-muted': checkedItems.length === 0 }">¥{{ totalPrice }}</span>
                 <span v-if="isPriceReduced(totalPrice, originalTotalPrice)" class="original-total-price">¥{{ originalTotalPrice }}</span>
               </div>
               </div>
@@ -661,7 +666,10 @@ watch([() => userStore.token, () => userStore.userInfo?.id], async ([token, user
   .cart-item > div { width: auto; min-width: 0; text-align: left; }
   .col-check { grid-area: check; }
   .col-info { grid-area: info; gap: 10px; }
-  .col-price { grid-area: price; font-size: 14px; }
+  .col-price {
+    grid-area: price;
+    font-size: 15px;
+  }
   .col-qty { grid-area: qty; }
   .col-subtotal { grid-area: subtotal; }
   .col-action { grid-area: action; justify-self: end; }
@@ -679,5 +687,437 @@ watch([() => userStore.token, () => userStore.userInfo?.id], async ([token, user
   .price-container { flex-wrap: wrap; gap: 4px; }
   .total-price { font-size: 21px; }
   .checkout-btn { width: auto; padding-inline: 18px; height: 40px; font-size: 15px; margin-left: auto; }
+}
+
+.cart-page {
+  padding-top: 22px;
+}
+
+.cart-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 0 4px 18px;
+}
+
+.cart-heading h1 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #172033;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+}
+
+.cart-heading h1::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4aa3ff, #1677ff);
+}
+
+.cart-heading p {
+  margin: 8px 0 0;
+  color: #7c8aa0;
+  font-size: 13px;
+}
+
+.cart-list {
+  border: 1px solid #e7edf6;
+  border-radius: 20px;
+  box-shadow: 0 12px 34px rgba(31, 58, 95, 0.07);
+}
+
+.list-header {
+  padding: 15px 26px;
+  background: linear-gradient(180deg, #f8fbff 0%, #f3f7fd 100%);
+  border-bottom: 1px solid #e7edf6;
+  color: #7c8aa0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cart-item {
+  padding: 20px 26px;
+  border-color: #edf1f7;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cart-item:last-child {
+  border-bottom: 0;
+}
+
+.cart-item:hover {
+  background: linear-gradient(90deg, #f8fbff 0%, #ffffff 46%);
+}
+
+.col-check {
+  width: 56px;
+}
+
+.col-info {
+  gap: 16px;
+}
+
+.item-img {
+  width: 88px;
+  height: 88px;
+  border: 1px solid #edf1f7;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 7px 18px rgba(31, 58, 95, 0.09);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cart-item:hover .item-img {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(31, 58, 95, 0.14);
+}
+
+.item-detail {
+  gap: 9px;
+}
+
+.item-name {
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.item-spec {
+  width: fit-content;
+  margin: 0;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #f5f7fb;
+  color: #718096;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.promotion-tag {
+  border: 0;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.col-price,
+.col-subtotal {
+  font-variant-numeric: tabular-nums;
+}
+
+.col-price {
+  width: 128px;
+  color: #ef4444;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.col-price .discounted-price {
+  color: #ef4444;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.col-price .original-price,
+.col-subtotal .original-subtotal {
+  margin-top: 3px;
+  color: #a0aec0;
+  font-size: 12px;
+}
+
+.col-qty {
+  width: 150px;
+}
+
+.col-qty :deep(.el-input-number) {
+  width: 112px;
+}
+
+.col-qty :deep(.el-input__wrapper) {
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+  transition: box-shadow 0.2s ease;
+}
+
+.col-qty :deep(.el-input__wrapper:hover),
+.col-qty :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px #409eff inset, 0 0 0 3px rgba(64, 158, 255, 0.12);
+}
+
+.col-qty :deep(.el-input-number__decrease),
+.col-qty :deep(.el-input-number__increase) {
+  color: #64748b;
+}
+
+.col-subtotal {
+  width: 132px;
+  color: #ef4444;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.col-subtotal .discounted-subtotal {
+  color: #ef4444;
+  font-weight: 750;
+}
+
+.col-action {
+  width: 88px;
+}
+
+.col-action :deep(.el-button) {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.col-action :deep(.el-button:hover) {
+  background: #fff1f2;
+  color: #ef4444;
+}
+
+.cart-list :deep(.el-checkbox__input.is-checked .el-checkbox__inner),
+.checkout-bar :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
+  border-color: #1677ff;
+  background: #1677ff;
+}
+
+.checkout-bar {
+  bottom: 16px;
+  margin-top: 18px;
+  padding: 16px 24px;
+  border: 1px solid #e7edf6;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 14px 38px rgba(31, 58, 95, 0.12);
+  backdrop-filter: blur(14px);
+}
+
+.bar-left {
+  gap: 16px;
+}
+
+.bar-left :deep(.el-button) {
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+
+.bar-left :deep(.el-button:hover) {
+  background: #fff1f2;
+}
+
+.selected-info {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #f1f6ff;
+  color: #718096;
+  font-size: 13px;
+}
+
+.selected-info strong {
+  margin: 0 3px;
+  color: #1677ff;
+  font-size: 15px;
+}
+
+.bar-right {
+  gap: 28px;
+}
+
+.price-summary {
+  gap: 10px;
+}
+
+.price-summary .label {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.total-price {
+  color: #ef4444;
+  font-size: 30px;
+  font-weight: 850;
+  letter-spacing: -0.8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.total-price.is-muted {
+  color: #94a3b8;
+}
+
+.original-total-price {
+  color: #a0aec0;
+}
+
+.checkout-btn {
+  width: 168px;
+  height: 52px;
+  border: 0;
+  border-radius: 16px;
+  font-size: 17px;
+  font-weight: 750;
+  background: linear-gradient(135deg, #4aa3ff 0%, #1677ff 100%);
+  box-shadow: 0 11px 24px rgba(22, 119, 255, 0.28);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.checkout-btn:not(:disabled):hover,
+.checkout-btn:not(.is-disabled):hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #5badff 0%, #0f6ae8 100%);
+  box-shadow: 0 14px 28px rgba(22, 119, 255, 0.34);
+}
+
+.checkout-btn.el-button--primary.is-disabled,
+.checkout-btn:disabled {
+  border: 0;
+  background: #d8e0ec;
+  color: #fff;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.cart-recommendations {
+  margin-top: 34px;
+}
+
+.cart-recommendations h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-size: 21px;
+  letter-spacing: -0.3px;
+}
+
+.cart-recommendations h2::before {
+  content: '';
+  width: 4px;
+  height: 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4aa3ff, #1677ff);
+}
+
+.recommendation-card {
+  border-color: #e7edf6;
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(31, 58, 95, 0.06);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.recommendation-card:hover {
+  transform: translateY(-4px);
+  border-color: #cfe2ff;
+  box-shadow: 0 16px 32px rgba(31, 58, 95, 0.12);
+}
+
+.recommendation-image {
+  background: #f7f9fc;
+}
+
+.recommendation-content {
+  padding: 14px 15px 16px;
+}
+
+.recommendation-content h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .cart-page {
+    padding-top: 14px;
+  }
+
+  .cart-heading {
+    margin: 0 2px 12px;
+  }
+
+  .cart-heading h1 {
+    gap: 8px;
+    font-size: 22px;
+  }
+
+  .cart-heading h1::before {
+    height: 18px;
+  }
+
+  .cart-heading p {
+    margin-top: 5px;
+    font-size: 12px;
+  }
+
+  .cart-list {
+    border-radius: 16px;
+  }
+
+  .cart-item {
+    padding: 14px 12px;
+  }
+
+  .item-img {
+    width: 76px;
+    height: 76px;
+    border-radius: 13px;
+  }
+
+  .item-name {
+    font-size: 14px;
+  }
+
+  .item-spec {
+    padding: 3px 7px;
+  }
+
+  .col-price .discounted-price,
+  .col-subtotal {
+    font-size: 15px;
+  }
+
+  .checkout-bar {
+    bottom: var(--mobile-tabs);
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 16px;
+    backdrop-filter: none;
+  }
+
+  .bar-left {
+    gap: 10px;
+  }
+
+  .selected-info {
+    padding: 5px 9px;
+  }
+
+  .bar-right {
+    gap: 14px;
+  }
+
+  .total-price {
+    font-size: 23px;
+  }
+
+  .checkout-btn {
+    height: 42px;
+    border-radius: 13px;
+    font-size: 15px;
+    box-shadow: 0 8px 18px rgba(22, 119, 255, 0.22);
+  }
+
+  .cart-recommendations {
+    margin-top: 24px;
+  }
 }
 </style>

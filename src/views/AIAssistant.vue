@@ -741,7 +741,7 @@ onUnmounted(() => {
 <style scoped>
 .ai-assistant-container {
   display: flex;
-  max-width: 1220px;
+  max-width: 1200px;
   height: calc(100dvh - var(--nav-height) - var(--notice-height) - 42px);
   min-height: 420px;
   margin: 0 auto;
@@ -941,7 +941,11 @@ onUnmounted(() => {
 .send-btn { min-width: 90px; height: 34px; }
 .mobile-session-actions { display: none; }
 @media (max-width: 900px) {
-  .ai-assistant-container { min-height: 0; height: var(--mobile-chat-height); border-radius: 0; }
+  .ai-assistant-container {
+    min-height: 0;
+    height: calc(var(--mobile-chat-height) - 38px);
+    border-radius: 16px;
+  }
   .mobile-session-actions { display: inline-flex; }
   .mobile-session-actions .el-button { width: 34px; font-size: 17px; }
   .input-area { padding: 8px 10px; }

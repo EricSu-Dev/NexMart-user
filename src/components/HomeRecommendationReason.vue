@@ -16,6 +16,7 @@
     <p v-if="loading" class="reason-note" role="status"><el-icon class="is-loading"><Loading /></el-icon> 正在读取推荐依据…</p>
     <div v-else-if="reason" aria-live="polite">
       <h3 class="reason-product">{{ reason.productName }}</h3>
+      <p class="sales-note" role="note">推荐依据及 AI 解读中涉及的商品累计销量为演示销量，包含模拟历史数据，不代表真实成交。</p>
       <ul class="reason-facts">
         <li v-for="fact in reason.facts" :key="fact">{{ fact }}</li>
       </ul>
@@ -207,6 +208,15 @@ onUnmounted(() => {
   color: var(--el-text-color-primary);
   font-size: 17px;
   overflow-wrap: anywhere;
+}
+.sales-note {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #f7f9fc;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.55;
 }
 .reason-facts {
   margin: 0;

@@ -99,7 +99,7 @@
             </div>
             <div class="item-info">
               <h3 class="item-name" :title="item.name">{{ item.name }}</h3>
-              <div class="item-sales">销量: {{ item.sales || 0 }}件</div>
+              <div class="item-sales">演示销量 {{ item.sales || 0 }} 件</div>
               <div class="item-footer">
                 <div class="price-wrapper">
                   <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
@@ -589,7 +589,7 @@ onBeforeUnmount(() => {
 }
 
 .header-main {
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .title-group {
@@ -601,10 +601,22 @@ onBeforeUnmount(() => {
 }
 
 .current-cat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 22px;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
+}
+
+.current-cat-name::before {
+  content: '';
+  width: 4px;
+  height: 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4aa3ff, #1677ff);
+  flex-shrink: 0;
 }
 
 .product-count {
@@ -1005,10 +1017,11 @@ onBeforeUnmount(() => {
     gap: 10px;
   }
   .title-group {
-    justify-content: center;
-    align-items: center;
+    justify-content: flex-start;
+    align-items: baseline;
   }
-  .current-cat-name { font-size: 16px; }
+  .current-cat-name { font-size: 16px; gap: 8px; }
+  .current-cat-name::before { width: 3px; height: 16px; }
   .search-box { order: -1; flex: 1 1 auto; width: 100%; }
   .header-filters {
     display: flex;

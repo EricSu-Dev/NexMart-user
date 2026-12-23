@@ -4,7 +4,7 @@
       <div class="login-left">
         <div class="brand-section">
           <div class="logo-wrapper">
-            <span class="logo-icon">N</span>
+            <img class="logo-icon" src="/favicon-192x192.png" alt="NexMart" />
           </div>
           <h1 class="brand-title">NexMart</h1>
           <p class="brand-subtitle">智能电商购物平台</p>
@@ -503,17 +503,12 @@ const handleResetPassword = async () => {
 }
 
 .logo-icon {
-  display: inline-flex;
-  width: 70px;
-  height: 70px;
+  display: block;
+  width: 84px;
+  height: 84px;
   border-radius: 18px;
-  background: #fff;
-  align-items: center;
-  justify-content: center;
-  color: #667eea;
-  font-size: 36px;
-  font-weight: 800;
-  box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+  object-fit: contain;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.16));
 }
 
 .brand-title {
@@ -702,7 +697,7 @@ const handleResetPassword = async () => {
   }
   .brand-section { display: flex; align-items: center; justify-content: center; gap: 12px; }
   .logo-wrapper, .brand-title { margin: 0; }
-  .logo-icon { width: 40px; height: 40px; font-size: 24px; border-radius: 12px; }
+  .logo-icon { width: 48px; height: 48px; border-radius: 12px; }
   .brand-title { font-size: 24px; }
   .brand-subtitle { display: none; }
   

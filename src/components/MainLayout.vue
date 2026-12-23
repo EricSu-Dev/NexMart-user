@@ -57,7 +57,7 @@
     </header>
 
     <!-- 警告提示横幅 -->
-    <div class="warning-banner">本平台仅用于毕业设计演示，交易均为模拟交易。</div>
+    <div class="warning-banner">本平台仅用于毕业设计演示，商品销量包含模拟历史数据，不代表真实成交。交易均为模拟交易。</div>
 
     <!-- 页面内容 -->
     <main class="page-content">
@@ -275,24 +275,30 @@ onUnmounted(() => {
   background: #fdf6ec;
   border-bottom: 1px solid #faecd8;
   box-sizing: border-box;
-  height: var(--notice-height);
+  min-height: var(--notice-height);
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-inline: 10px;
+  padding: 5px 10px;
   font-size: 12px;
+  line-height: 1.45;
   color: #96550b;
   text-align: center;
 }
 
 .footer {
   text-align: center;
-  padding: 24px;
-  color: var(--text-secondary);
-  font-size: 14px;
+  padding: 22px 24px;
+  color: #8a98ab;
+  font-size: 13px;
+  letter-spacing: 0.2px;
   background: var(--bg-white, #fff);
   border-top: 1px solid var(--border-color-lighter);
+}
+
+.footer p {
+  margin: 0;
 }
 .mobile-tabs, .nav-item .mobile-icon { display: none; }
 
@@ -304,6 +310,7 @@ onUnmounted(() => {
 @media (max-width: 900px) {
   .layout {
     --nav-height: 50px;
+    --notice-height: 48px;
     --mobile-chat-height: calc(100dvh - var(--nav-height) - var(--notice-height) - var(--mobile-tabs) - 1px);
     box-sizing: border-box;
     min-height: 100dvh;

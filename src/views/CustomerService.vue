@@ -76,7 +76,7 @@
                         <div class="discounted-price">¥{{ msg.productCard.discountedPrice ?? msg.productCard.price }}</div>
                         <div class="price-row">
                           <del v-if="isPriceReduced(msg.productCard.discountedPrice, msg.productCard.price)" class="original-price">¥{{ msg.productCard.price }}</del>
-                          <span v-if="msg.productCard.sales" class="sales">已售{{ msg.productCard.sales }}件</span>
+                          <span v-if="msg.productCard.sales" class="sales">演示销量 {{ msg.productCard.sales }} 件</span>
                         </div>
                       </div>
                     </div>
@@ -1214,7 +1214,7 @@ onUnmounted(() => {
 
 .chat-container {
   width: 100%;
-  max-width: 800px;
+  max-width: 1200px;
   height: calc(100vh - var(--nav-height) - 120px);
   display: flex;
   flex-direction: column;
@@ -1225,49 +1225,41 @@ onUnmounted(() => {
 }
 
 .chat-header {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 16px 24px;
   border-bottom: 1px solid var(--border-color-lighter);
   background: var(--bg-white);
 }
 
 .chat-header h2 {
-  grid-column: 2;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
+  justify-content: flex-start;
+  gap: 10px;
   margin: 0;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 800;
-  letter-spacing: 2px;
-  color: #2f80ed;
-  text-align: center;
+  letter-spacing: -0.2px;
+  color: #172033;
+  text-align: left;
   white-space: nowrap;
 }
 
-.chat-header h2::before,
-.chat-header h2::after {
+.chat-header h2::before {
   content: '';
   flex: none;
-  width: 36px;
-  height: 3px;
-  border-radius: 3px;
-}
-
-.chat-header h2::before {
-  background: linear-gradient(90deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
-}
-
-.chat-header h2::after {
-  background: linear-gradient(270deg, rgba(116, 192, 255, 0) 0%, #74c0ff 100%);
+  width: 4px;
+  height: 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4aa3ff, #1677ff);
 }
 
 .status {
-  grid-column: 3;
-  justify-self: end;
+  margin-left: auto;
+  flex-shrink: 0;
   font-size: 13px;
   color: var(--text-secondary);
   padding: 4px 12px;
@@ -1320,7 +1312,8 @@ onUnmounted(() => {
 .message-item {
   display: flex;
   gap: 12px;
-  max-width: 70%;
+  max-width: min(48%, 520px);
+  min-width: 0;
 }
 
 .message-item.self-message {
@@ -1341,6 +1334,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .message-body {
@@ -1935,10 +1929,15 @@ onUnmounted(() => {
 
 @media (max-width: 900px) {
   .customer-service-page { padding: 0; }
-  .chat-container { height: var(--mobile-chat-height); border-radius: 0; }
+  .chat-container {
+    height: calc(var(--mobile-chat-height) - 38px);
+    border-radius: 16px;
+    box-shadow: 0 10px 26px rgba(31, 58, 95, 0.08);
+  }
   .chat-header, .chat-messages, .chat-input { padding: 12px; }
   .chat-messages, .message-content, .message-input, .card-info, .order-dialog .order-info { min-width: 0; min-height: 0; }
-  .message-content { max-width: 82%; overflow-wrap: anywhere; }
+  .message-item { max-width: 78%; }
+  .message-content { max-width: none; overflow-wrap: anywhere; }
   .message-card { width: auto; max-width: 100%; gap: 8px; padding: 8px; }
   .card-image { width: 54px; height: 54px; }
   .input-wrapper { gap: 4px; }

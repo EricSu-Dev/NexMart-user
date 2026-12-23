@@ -137,7 +137,7 @@
                 </div>
                 <div class="item-info">
                   <h3 class="item-name" :title="item.name">{{ item.name }}</h3>
-                  <div class="item-sales">销量: {{ item.sales || 0 }}件</div>
+                  <div class="item-sales">演示销量 {{ item.sales || 0 }} 件</div>
                   <div class="item-footer">
                     <div class="price-wrapper">
                       <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>
@@ -175,7 +175,7 @@
                     </div>
                     <div class="item-info">
                       <h3 class="item-name" :title="item.name">{{ item.name }}</h3>
-                      <div class="item-sales">销量: {{ item.sales || 0 }}件</div>
+                      <div class="item-sales">演示销量 {{ item.sales || 0 }} 件</div>
                       <div class="item-footer">
                         <div class="price-wrapper">
                           <p class="item-price">¥{{ item.discountedPrice ?? item.price }}</p>

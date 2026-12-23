@@ -78,7 +78,7 @@
             </div>
 
             <div class="sales-info">
-              <span class="label">销量：</span>
+              <span class="label">演示销量：</span>
               <span>{{ product.sales || 0 }} 件</span>
             </div>
 
