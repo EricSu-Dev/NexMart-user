@@ -913,8 +913,9 @@ onBeforeUnmount(async () => {
 </script>
 
 <style scoped>
-.checkout-page { padding: 24px 0; }
-.container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+:global(.page-content:has(.checkout-page)) { display: flex; flex-direction: column; }
+.checkout-page { padding: 24px 0; flex: 1; display: flex; flex-direction: column; }
+.container { max-width: 1200px; width: 100%; margin: 0 auto; padding: 0 20px; box-sizing: border-box; flex: 1; display: flex; flex-direction: column; }
 
 .checkout-breadcrumb {
   margin-bottom: 24px;
@@ -1339,12 +1340,12 @@ onBeforeUnmount(async () => {
 }
 
 @media (min-width: 1500px) {
-  .container { max-width: 1440px; box-sizing: border-box; }
   .checkout-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
     gap: 24px;
-    align-items: start;
+    align-items: stretch;
+    flex: 1;
   }
   .checkout-main {
     display: flex;
@@ -1361,10 +1362,12 @@ onBeforeUnmount(async () => {
     min-width: 0;
     grid-column: 2;
     grid-row: 1;
-    position: sticky;
-    top: calc(var(--nav-height) + 42px);
   }
-  .submit-btn { width: 100%; }
+  .remark-card { flex: 1; display: flex; flex-direction: column; }
+  .remark-card :deep(.el-textarea) { flex: 1; }
+  .remark-card :deep(.el-textarea__inner) { height: 100%; min-height: 96px; resize: none; }
+  .submit-section { flex: 1; }
+  .submit-btn { width: 100%; margin-top: auto; }
   .item-coupon-column:empty { display: none; }
 }
 
