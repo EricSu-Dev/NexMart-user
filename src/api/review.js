@@ -2,7 +2,7 @@ import request from '@/utils/request'
 
 export const reviewApi = {
   create: (data) => request.post('/user/reviews', data),
-  generateDraft: (data) => request.post('/ai/review-draft', data, { timeout: 25000 }),
+  polish: (data) => request.post('/ai/review-polish', data, { timeout: 25000 }),
   list: (params, config) => request.get('/user/reviews', { ...config, params }),
   summarize: (productId) => request.post(`/ai/review-summary/${productId}`, null, { timeout: 25000 }),
   detail: (id) => request.get(`/user/reviews/${id}`),
